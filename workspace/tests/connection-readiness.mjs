@@ -8,5 +8,5 @@ const conn=createConnection({appId:'desk',entry:'https://example.test/app',targe
 function message(origin,source,type='ready') {const event=new Event('message');Object.assign(event,{origin,source,data:{channel:'sedu-hub-v1',appId:'desk',nonce:new URL(conn.url).searchParams.get('hub_nonce'),challenge:'c'.repeat(43),type}});windowObject.dispatchEvent(event);}
 await sleep(80);assert.deepEqual(states,[]);assert.equal(tokens,0);
 message('https://wrong.test',target);message('https://example.test',{});await sleep(60);assert.equal(tokens,0);assert.deepEqual(states,[]);
-message('https://example.test',target);message('https://example.test',target);await sleep(80);assert.equal(tokens,1);assert.deepEqual(states,['error']);conn.stop();globalThis.fetch=previousFetch;
+message('https://example.test',target);message('https://example.test',target);await sleep(80);assert.equal(tokens,1);assert.deepEqual(states,['pending','error']);conn.stop();globalThis.fetch=previousFetch;
 console.log('PASS delayed bootstrap stays pending; wrong origin/source rejected; duplicate ready one ticket; started handshake still times out');

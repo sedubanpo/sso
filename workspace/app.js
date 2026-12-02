@@ -1,12 +1,12 @@
 import {presentFrames} from './auth/frame-presentation.mjs?v=20261031-startup';
 import {installLeaveGuard} from './auth/leave-guard.mjs';
 import {createInquiryDestination} from './auth/inquiry-destination.mjs';
-import {openAppTab} from './auth/new-tab.mjs?v=20260920';
+import {openAppTab} from './auth/new-tab.mjs?v=20261202';
 import {createNoticeFeed} from './auth/notices.mjs?v=20260930';
 import {createActivityFeed,activityKinds,decidePermission,createInboxClient} from './auth/activity.mjs?v=20261003-inbox-history';
 import {visibleWorkers,menuVisible,availableApps,introGroups} from './auth/presentation.mjs?v=20261003-inbox-history';
 import {createHubAuth} from './auth/hub-auth.mjs?v=20261031-remember';
-import {createConnection} from './auth/connection.mjs?v=20261031-recovery';
+import {createConnection} from './auth/connection.mjs?v=20261202';
 'use strict';
 installLeaveGuard();
 const apps = [
@@ -22,13 +22,19 @@ const apps = [
 const paths={calendar:'M8 3v4m8-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1m3 9h2m4 0h2m-8 3h2',book:'M12 5v15M12 6C9 3 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-2-9 1',layers:'m12 3 10 5-10 5L2 8l10-5m-10 9 10 5 10-5M2 17l10 5 10-5',desk:'M3 4h18v12H3zM8 21h8m-4-5v5',calculator:'M5 2h14v20H5zM8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1',sync:'M3 8h15l-4-4m4 4-4 4M21 16H6l4-4m-4 4 4 4',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M13 3a4 4 0 0 1 0 8M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',building:'M4 21V3h12v18M16 9h4v12M2 21h20M8 7h1m3 0h1M8 11h1m3 0h1M8 15h1m3 0h1M8 21v-3h4v3',panel:'M3 4h18v16H3zM9 4v16m4-11 3 3-3 3',menu:'M4 6h16M4 12h16M4 18h16',close:'m6 6 12 12M18 6 6 18',reload:'M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 4M4 15l3 4a7 7 0 0 0 12-3'};
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const $=id=>document.getElementById(id);
-let role='teacher',selected='',timer,tooltipTimer,actor=null,hubAuth=null,authBusy=false;
+let role='teacher',selected='',tooltipTimer,actor=null,hubAuth=null,authBusy=false;
 const popupConnections=new Set();
 let tabStatusTimer;
 const connections=new Map(),frames=new Map(),connectionStates=new Map();
 const inquiryDestination=createInquiryDestination({href:location.href});
+function updateWorkspaceRoute(){
+ const query=selected?inquiryDestination.query(selected):'';
+ if(location.search!==query||location.hash)history.replaceState(null,'',location.pathname+query);
+ document.querySelector('.skip').href=location.pathname+query+'#workspace';
+}
 function clearInquiryDestination(){
- inquiryDestination.clear();const clean=selected?`?app=${selected}`:location.pathname;history.replaceState(null,'',clean);document.querySelector('.skip').href=clean+'#workspace';
+ inquiryDestination.clear();
+ updateWorkspaceRoute();
  if(selected==='intranet'&&actor?.appEntries?.intranet){$('external').href=actor.appEntries.intranet.url;$('external-cta').href=actor.appEntries.intranet.url;}
 }
 function resumeInquiryDestination(){
@@ -40,7 +46,11 @@ function appEntryUrl(id,entry){
  try{return inquiryDestination.entry(id,entry,actor?.uid);}
  catch(error){clearInquiryDestination();setGate('문의 등록 화면을 열 수 없습니다',error.message);return null;}
 }
-function inquiryConnected(id,uid){inquiryDestination.connected(id,uid);if(selected===id){const query=inquiryDestination.query(id);history.replaceState(null,'',query);document.querySelector('.skip').href=query+'#workspace';}}
+function inquiryConnected(id,uid){
+ if(id!=='intranet')return;
+ inquiryDestination.connected(id,uid);
+ if(selected===id)updateWorkspaceRoute();
+}
 const brokerUrl=window.SEDU_HUB_CONFIG?.brokerUrl||'';
 const mobile=matchMedia('(max-width:760px)');
 $('expand').innerHTML=icon('panel');$('open-menu').innerHTML=icon('menu');$('close-menu').innerHTML=icon('close');$('reload').innerHTML=icon('reload');$('close-help').innerHTML=icon('close');
@@ -59,13 +69,15 @@ function opensExternally(id){return id==='intranet'||(id!=='synchro'&&!!actor?.a
 function renderSelected(){
  const app=apps.find(a=>a.id===selected);if(!app)return;
  const state=connectionStates.get(selected);
+ const external=opensExternally(selected);
+ $('connection-state').textContent=state?.state==='ready'?'인증 연결 완료':state?.message||(external?'새 탭에서 연결':'인증 연결 중');
  presentFrames(frames,selected,state?.state,$('frame-host'));
  $('external-panel').hidden=true;
  if(state?.state==='ready'){
-   if(opensExternally(selected)){setGate('새 탭에서 연결되었습니다','열린 앱 탭에서 업무를 이어가세요.');}
+   if(external){setGate('새 탭에서 연결되었습니다','열린 앱 탭에서 업무를 이어가세요.');}
    else $('auth-gate').hidden=true;
  }else if(state?.state==='error')setGate('앱에 연결하지 못했습니다',state.message,true);
- else setGate(opensExternally(selected)?'새 탭에서 이용하는 앱입니다':'로그인을 연결하고 있습니다…',opensExternally(selected)?'상단의 새 탭 열기를 누르면 추가 로그인 없이 같은 계정과 문의를 연결합니다.':(state?.message||'계정과 앱 사용 권한을 확인하고 있습니다.'),!!state?.message,!opensExternally(selected));
+ else setGate(external?'새 탭에서 이용하는 앱입니다':'로그인을 연결하고 있습니다…',external?'상단의 새 탭 열기를 누르면 추가 로그인 없이 같은 계정과 문의를 연결합니다.':(state?.message||'계정과 앱 사용 권한을 확인하고 있습니다.'),!!state?.message,!external);
 }
 function openInNewTab(id){
  const entry=actor?.appEntries[id];if(!entry)return;const expectedActor=actor;
@@ -102,7 +114,7 @@ function connectApp(id,external=false,startupRetry=0){
    if(['fees','synchro'].includes(id)&&startupRetry===0&&selected===id){connectApp(id,false,1);return;}
    connectionStates.set(id,{state:'error',message:'앱 화면을 불러오지 못했습니다. 다시 연결해 주세요.'});if(selected===id)renderSelected();
  },getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},onState:(state,message)=>{
-   if(actor!==expectedActor)return;if(id==='desk'&&state==='ready')deskResume.retried=false;if(state==='ready')inquiryConnected(id,expectedActor.uid);connectionStates.set(id,{state,message});$('connection-state').textContent=state==='ready'?'인증 연결 완료':message||'인증 연결 중';if(selected===id)renderSelected();
+   if(actor!==expectedActor)return;if(id==='desk'&&state==='ready')deskResume.retried=false;if(state==='ready')inquiryConnected(id,expectedActor.uid);connectionStates.set(id,{state,message});if(selected===id)renderSelected();
  }});
  connections.set(id,connection);
  // Configure navigation before insertion so the initial document is the app,
@@ -112,22 +124,20 @@ function connectApp(id,external=false,startupRetry=0){
  connection.setTarget(frame.contentWindow);
  renderSelected();
 }
-function selectApp(id,updateUrl=true){
+function selectApp(id){
  if(!actor)return;
- if(id!=='intranet')clearInquiryDestination();
+ if(id!=='intranet')inquiryDestination.clear();
  $('hub-intro').hidden=true;
  const app=apps.find(a=>a.id===id&&actor.apps.includes(a.id))||apps.find(a=>menuVisible(a)&&actor.apps.includes(a.id));
  if(!app){setGate('사용할 수 있는 앱이 없습니다','관리자에게 앱 사용 권한을 확인해 주세요.');return;}
- $('external').hidden=false;selected=app.id;$('loading-icon').innerHTML=icon(app.icon);clearTimeout(timer);hideTip();closeHelp(false);
+ $('external').hidden=false;selected=app.id;$('loading-icon').innerHTML=icon(app.icon);hideTip();closeHelp(false);
  document.querySelectorAll('.nav-item').forEach(b=>{if(b.dataset.app===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
  document.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});
  $('current-app').textContent=app.name;$('current-app').title=app.name+' · '+app.description;$('app-description').textContent=app.description;document.title=`${app.name} · 에스에듀 허브`;
  const launchUrl=selected==='intranet'?appEntryUrl(selected,actor.appEntries[selected]?.url||app.url):app.url;if(!launchUrl)return;
  $('external').href=launchUrl;$('external-cta').href=launchUrl;$('reload').hidden=!!opensExternally(selected);
  if(!connections.has(selected)&&!opensExternally(selected))connectApp(selected);else renderSelected();
- const visibleFrame=frames.get(selected);if(visibleFrame&&!visibleFrame.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){visibleFrame.getAnimations().forEach(a=>a.cancel());visibleFrame.animate([{opacity:.65,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'ease-out'});}
- if(updateUrl)history.replaceState(null,'',inquiryDestination.query(selected));
- document.querySelector('.skip').href=inquiryDestination.query(selected)+'#workspace';
+ updateWorkspaceRoute();
 }
 async function enterSession(result){
    actor=result;role=actor.role;$('hub-login').hidden=true;$('user-strip').hidden=false;$('user-name').textContent=actor.name;$('login-password').value='';
@@ -275,8 +285,8 @@ async function selectWorker(person,button){
 
 function showIntro(){
  if(!actor)return;
- clearInquiryDestination();
- selected='';hideTip();closeHelp(false);closeNotice(false);closeActivity(false);
+ selected='';clearInquiryDestination();
+ hideTip();closeHelp(false);closeNotice(false);closeActivity(false);
  for(const frame of frames.values())frame.hidden=true;
  $('auth-gate').hidden=true;$('external-panel').hidden=true;$('hub-intro').hidden=false;
  $('reload').hidden=true;$('external').hidden=true;$('current-app').textContent='시작 화면';$('current-app').removeAttribute('title');document.title='에스에듀 허브';
@@ -289,7 +299,6 @@ function showIntro(){
  for(const app of group.apps){const button=document.createElement('button');button.type='button';button.className='intro-app';button.innerHTML=icon(app.icon)+`<span>${app.name}</span><span class="intro-arrow" aria-hidden="true">↗</span>`;
  const explain=()=>{$('intro-detail-title').textContent=app.name;$('intro-detail-text').textContent=app.description;warmApp(app.id);};button.onpointerenter=explain;button.onfocus=explain;button.onclick=()=>selectApp(app.id);section.append(button);}$('intro-apps').append(section);}
  $('intro-detail-title').textContent=available.length?'원하는 앱을 선택하세요':'사용할 수 있는 앱이 없습니다';$('intro-detail-text').textContent=available.length?'왼쪽 메뉴 또는 이곳에서 앱을 선택하세요. 연결된 앱으로 돌아가면 열어 둔 화면을 이어서 이용합니다.':'관리자에게 앱 사용 권한을 확인해 주세요.';
- history.replaceState(null,'',location.pathname);document.querySelector('.skip').href='#workspace';
  replayIntro();$('current-app').focus();
 }
 function replayIntro(){const el=$('hub-intro');el.classList.remove('intro-arriving');void el.offsetWidth;el.classList.add('intro-arriving');}
@@ -307,14 +316,24 @@ const activitySources=window.SEDU_HUB_CONFIG?.activitySources||[
 let permissionBusy=false;
 let activityView={items:[],sources:[],loading:false},activityFilter='all';
 const activityFeed=createActivityFeed({getActor:()=>actor,getToken:()=>hubAuth.getIdToken(),sources:activitySources,inbox:createInboxClient((window.SEDU_HUB_CONFIG?.brokerUrl||'')+'/inbox'),onChange:state=>{activityView=state;renderActivity();}});
-function closeActivity(focus=true){const opened=!$('activity-panel').hidden;$('activity-panel').hidden=true;$('activity-trigger').setAttribute('aria-expanded','false');if(opened&&focus)$('activity-trigger').focus();}
+const activityDateFormat = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+function closeActivity(focus=true){
+ const panel = $('activity-panel');
+ if(panel.hidden)return;
+ panel.hidden=true;
+ $('activity-trigger').setAttribute('aria-expanded','false');
+ $('activity-list').replaceChildren();
+ $('activity-sources').replaceChildren();
+ $('activity-message').textContent='';
+ if(focus)$('activity-trigger').focus();
+}
 function renderActivity(){
  const {items,sources,loading}=activityView,unread=items.filter(i=>!i.read).length;
  $('activity-badge').textContent=unread>99?'99+':String(unread);$('activity-badge').hidden=!unread;
  $('activity-trigger').setAttribute('aria-label','내 업무 알림'+(unread?', 읽지 않은 알림 '+unread+'건':''));
+ if($('activity-panel').hidden)return;
  $('activity-owner').textContent=actor?actor.name+' 계정의 요청과 활동':'';
  const incomplete=sources.some(s=>s.state==='error'||s.state==='partial');
- $('activity-status').textContent=loading?'앱별 알림을 확인하고 있습니다…':incomplete?'일부 알림을 확인하지 못했습니다. 앱별 연결 상태를 확인해 주세요.':items.length?'최근 알림 '+items.length+'건':'새로운 업무 알림이 없습니다.';
  $('activity-list').replaceChildren();
  const historical=['archive','timeline'].includes(activityFilter);
  const visible=activityFilter==='timeline'?(activityView.history||[]):activityFilter==='archive'?(activityView.archived||[]):items.filter(i=>activityFilter==='hours'?i.kind==='hours-issue':i.kind!=='hours-issue'&&(activityFilter==='all'||(activityFilter==='request'?i.request:!i.request)));
@@ -322,7 +341,7 @@ function renderActivity(){
  $('activity-more').hidden=activityFilter!=='timeline'||!activityView.nextCursor;
  for(const item of visible){
   const button=document.createElement('button');button.type='button';button.className='activity-item'+(item.read?' is-read':'');
-  const meta=document.createElement('span');meta.className='activity-item-meta';meta.textContent=activityKinds[item.kind].label+' · '+new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(item.createdAt));
+  const meta=document.createElement('span');meta.className='activity-item-meta';meta.textContent=activityKinds[item.kind].label+' · '+activityDateFormat.format(new Date(item.createdAt));
   const title=document.createElement('strong');title.textContent=item.title;
   const summary=document.createElement('span');summary.className='activity-item-summary';summary.textContent=item.summary;
   const action=document.createElement('span');action.className='activity-item-action';action.textContent=(apps.find(a=>a.id===item.appId)?.name||'앱')+'에서 확인 →';
@@ -356,7 +375,12 @@ function renderActivity(){
  $('activity-sources').replaceChildren();for(const source of sources){const li=document.createElement('li');li.textContent=source.label+' · '+({ready:'연결됨',loading:'확인 중',error:'연결 확인 필요',partial:'일부 이력 연동 대기'}[source.state])+(source.pending?.length?' ('+source.pending.join(', ')+')':'');$('activity-sources').append(li);}
  $('activity-refresh').disabled=loading;$('activity-read').disabled=!unread;
 }
-$('activity-trigger').onclick=()=>{const open=$('activity-panel').hidden;closeHelp(false);closeNotice(false);$('activity-panel').hidden=!open;$('activity-trigger').setAttribute('aria-expanded',String(open));if(open){renderActivity();$('activity-close').focus();}};
+$('activity-trigger').onclick=()=>{if(!$('activity-panel').hidden){closeActivity();return;}
+ closeHelp(false);closeNotice(false);
+ $('activity-panel').hidden=false;
+ $('activity-trigger').setAttribute('aria-expanded','true');
+ renderActivity();
+ $('activity-close').focus();};
 $('activity-more').onclick=async()=>{$('activity-more').disabled=true;try{await activityFeed.loadMore();}catch(error){$('activity-message').textContent=error.message;}finally{$('activity-more').disabled=false;}};
 $('activity-close').onclick=()=>closeActivity();$('activity-refresh').onclick=()=>activityFeed.refresh();$('activity-read').onclick=()=>activityFeed.markAllRead();
 for(const button of document.querySelectorAll('[data-activity-filter]'))button.onclick=()=>{activityFilter=button.dataset.activityFilter;$('activity-message').textContent='';document.querySelectorAll('[data-activity-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));renderActivity();};

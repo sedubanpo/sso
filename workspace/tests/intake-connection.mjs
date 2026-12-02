@@ -11,5 +11,5 @@ const old=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>({c
 const c=createConnection({appId:'intranet',entry:'https://example.test',target,getIdToken:async()=>{calls++;return 'synthetic'},brokerUrl:'https://example.test',onState:s=>states.push(s),timeoutMs:30,windowObject:w});
 await new Promise(r=>setTimeout(r,60));assert.deepEqual(states,[]);
 const message=type=>{const e=new Event('message');Object.assign(e,{origin:'https://example.test',source:target,data:{channel:'sedu-hub-v1',appId:'intranet',nonce:new URL(c.url).searchParams.get('hub_nonce'),challenge:'c'.repeat(43),type}});w.dispatchEvent(e)};
-message('ready');message('ready');await new Promise(r=>setTimeout(r,5));message('authenticated');await new Promise(r=>setTimeout(r,50));assert.equal(calls,1);assert.deepEqual(states,['ready']);c.stop();globalThis.fetch=old;
+message('ready');message('ready');await new Promise(r=>setTimeout(r,5));message('authenticated');await new Promise(r=>setTimeout(r,50));assert.equal(calls,1);assert.deepEqual(states,['pending','ready']);c.stop();globalThis.fetch=old;
 console.log('PASS intranet pending frame rendered but inert; delayed readiness; duplicate ready; authenticated connection');

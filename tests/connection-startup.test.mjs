@@ -30,3 +30,67 @@ test('stalled bootstrap closes listener before recovery and rejects stale comple
 test('startup failure is explicit when no recovery handler exists',()=>{
  const h=harness();h.timers[1].callback();assert.equal(h.states.at(-1)[0],'error');assert.match(h.states.at(-1)[1],/앱 화면/);
 });
+
+test('worker switch while token is pending shares logout and never starts the previous login', async () => {
+  let provideToken;
+  const getIdToken = () => new Promise(resolve => { provideToken = resolve; });
+  const h = harness({getIdToken});
+  const handshake = h.emit('ready', {challenge: 'c'.repeat(43)});
+  const request = h.c.logout();
+  assert.equal(h.c.logout(), request);
+  await h.emit('authenticated');
+  assert.deepEqual(h.states.map(([state]) => state), ['pending']);
+  let requests = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { requests++; throw Error('unexpected request'); };
+  try {
+    provideToken('fixture');
+    await handshake;
+    await h.emit('signed-out');
+    assert.equal(await request, true);
+    assert.equal(requests, 0);
+    assert.deepEqual(h.sent.map(d => d.type), ['logout']);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('an app that becomes ready during logout can acknowledge without starting login', async () => {
+  const h = harness();
+  const request = h.c.logout();
+  assert.equal(h.c.waitingForReady, false);
+  await h.emit('ready', {challenge: 'c'.repeat(43)});
+  assert.deepEqual(h.sent.map(d => d.type), ['logout', 'logout']);
+  await h.emit('signed-out');
+  assert.equal(await request, true);
+  assert.deepEqual(h.states, []);
+});
+
+test('disposing a pending logout resolves waiting callers', async () => {
+  const h = harness();
+  const request = h.c.logout();
+  h.c.stop();
+  assert.equal(await request, false);
+});
+
+test('a ticket returned during logout is not delivered to the old app', async () => {
+  let sendResponse, requestStarted;
+  const started = new Promise(resolve => { requestStarted = resolve; });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise(resolve => {
+    sendResponse = resolve;
+    requestStarted();
+  });
+  const h = harness();
+  try {
+    const handshake = h.emit('ready', {challenge: 'c'.repeat(43)});
+    await started;
+    const logout = h.c.logout();
+    sendResponse({ok: true, json: async () => ({code: 't'.repeat(43)})});
+    await handshake;
+    assert.deepEqual(h.sent.map(d => d.type), ['logout']);
+    await h.emit('signed-out');
+    assert.equal(await logout, true);
+  } finally {
+    h.c.stop();
+    globalThis.fetch = originalFetch;
+  }
+});
