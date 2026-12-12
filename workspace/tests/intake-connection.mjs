@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {presentFrames} from '../auth/frame-presentation.mjs';
 import {createConnection} from '../auth/connection.mjs';
 let preparing;const host={classList:{toggle:(_,v)=>preparing=v}};
-const frame=()=>({hidden:true,inert:false,setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});
+const frame=()=>({hidden:true,inert:false,getAttribute(k){return this[k]??null},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});
 const a=frame(),b=frame(),frames=new Map([['intranet',a],['desk',b]]);
 presentFrames(frames,'intranet','pending',host);assert.equal(preparing,true);assert.equal(a.hidden,false);assert.equal(a.inert,true);assert.equal(a['aria-hidden'],'true');assert.equal(b.hidden,true);
 presentFrames(frames,'intranet','ready',host);assert.equal(a.inert,false);assert.equal(a['aria-hidden'],undefined);

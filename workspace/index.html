@@ -3,7 +3,17 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#2456b8"><title>에스에듀 허브</title>
-  <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js"><link rel="preconnect" href="https://asia-northeast3-fir-lms-prod.cloudfunctions.net" crossorigin><link rel="icon" href="assets/hub-mark.svg"><link rel="stylesheet" href="styles.css?v=20261031-remember"><script src="runtime-config.js" defer></script><script type="module" data-hub-start src="app.js?v=20261202"></script>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js">
+  <link rel="preconnect" href="https://asia-northeast3-fir-lms-prod.cloudfunctions.net" crossorigin>
+  <link rel="icon" href="assets/hub-mark.svg">
+  <link rel="stylesheet" href="styles.css?v=20261212-menu">
+  <link rel="modulepreload" href="auth/hub-auth.mjs?v=20261212-menu">
+  <link rel="modulepreload" href="auth/connection.mjs?v=20261212-menu">
+  <link rel="modulepreload" href="auth/visible-deadline.mjs?v=20261023-focus2">
+  <script src="runtime-config.js" defer></script>
+  <script type="module" data-hub-start src="app.js?v=20261212-menu"></script>
 </head>
 <body>
 <a class="skip" href="#workspace">작업 화면으로 건너뛰기</a>
@@ -44,7 +54,7 @@
 </header>
 <button id="backdrop" class="backdrop" aria-label="앱 메뉴 닫기" tabindex="-1" hidden></button>
 <aside id="sidebar" class="sidebar" aria-label="앱 메뉴">
-  <div class="sidebar-head"><button id="expand" class="icon-button" role="switch" aria-checked="false" aria-label="메뉴 설명 펼치기" title="메뉴 설명 펼치기"></button><span class="expanded-label">앱 작업공간</span><button id="close-menu" class="icon-button mobile-close" aria-label="앱 메뉴 닫기"></button></div>
+  <div class="sidebar-head"><button id="expand" class="icon-button" role="switch" aria-checked="false" aria-label="앱 메뉴 펼치기" title="앱 메뉴 펼치기"></button><span class="expanded-label">앱 작업공간</span><button id="close-menu" class="icon-button mobile-close" aria-label="앱 메뉴 닫기"></button></div>
   <nav id="navigation" aria-label="업무 앱"></nav>
   <div class="sidebar-foot"><span class="mint-dot"></span><span class="expanded-label">에스에듀 워크스페이스</span></div>
 </aside>

@@ -45,7 +45,7 @@ export function createConnection({appId,entry,target,getIdToken,brokerUrl,onStat
     if(d.type==='error'){onState('error','앱에서 계정 또는 권한을 확인하지 못했습니다. 다시 연결해 주세요.');stop();}
   }
   windowObject.addEventListener('message',receive);
-  const slowTimer=deadline(()=>{if(!closed&&!completed)onState('pending','연결이 지연되고 있습니다. 잠시 기다리거나 상단에서 새 탭으로 열 수 있습니다.');},8000,windowObject.document, windowObject);
+  const slowTimer=deadline(()=>{if(!closed&&!completed)onState('pending','연결이 지연되고 있습니다. 잠시 기다리거나 상단에서 새 탭으로 열 수 있습니다.',true);},8000,windowObject.document, windowObject);
   // Document startup and the authenticated exchange are separate phases. A deferred
   // iframe must not spend its authentication budget before it can even say ready.
   startupTimer=deadline(()=>{

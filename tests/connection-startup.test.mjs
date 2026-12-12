@@ -94,3 +94,12 @@ test('a ticket returned during logout is not delivered to the old app', async ()
     globalThis.fetch = originalFetch;
   }
 });
+
+test('a slow connection exposes the retry option only after the delay',()=>{
+ const h=harness();
+ assert.deepEqual(h.states,[]);
+ h.timers.find(t=>t.ms===8000).callback();
+ assert.equal(h.states[0][0],'pending');
+ assert.equal(h.states[0][2],true);
+ h.c.stop();
+});

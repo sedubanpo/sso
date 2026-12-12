@@ -27,6 +27,13 @@ async function loadFirebase(name='sedu-hub'){
     return sdk.signInWithEmailAndPassword(auth,email,password);
   },resetPassword:email=>sdk.sendPasswordResetEmail(auth,email),changePassword:async(current,next)=>{const user=auth.currentUser;if(!user?.email)throw Error('다시 로그인해 주세요.');await sdk.reauthenticateWithCredential(user,sdk.EmailAuthProvider.credential(user.email,current));await sdk.updatePassword(user,next);},logout:()=>sdk.signOut(auth),get user(){return auth.currentUser;}};
 }
+// restore() validates the session and any saved worker selection with the broker.
+// A successful restore doesn't need to wait for the public readiness probe.
+export async function checkStartup(auth){
+  const health=auth.available();
+  const restored=await auth.restore();
+  return {ready:!!restored||await health,restored};
+}
 export async function createHubAuth({brokerUrl,recoveryUrl='https://asia-northeast3-fir-lms-prod.cloudfunctions.net/hubRecoveryApi',sdkFactory=loadFirebase,storage=globalThis.localStorage,onInvalidated=()=>{}}){
   let ownerUid=null,remember=false,watching=false;
   const selectionKey="sedu-hub:selected-account:v1";

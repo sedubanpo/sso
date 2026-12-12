@@ -6,9 +6,12 @@ export function presentFrames(frames, selected, state, host) {
   host.classList.toggle('is-preparing', preparing);
   for (const [id, frame] of frames) {
     const ready = id === selected && state === 'ready';
-    frame.hidden = !(ready || (id === selected && preparing));
-    frame.inert = !ready;
-    if (ready) frame.removeAttribute('aria-hidden');
-    else frame.setAttribute('aria-hidden', 'true');
+    const hidden = !(ready || (id === selected && preparing));
+    const inert = !ready;
+    if (frame.hidden !== hidden) frame.hidden = hidden;
+    if (frame.inert !== inert) frame.inert = inert;
+    const ariaHidden = frame.getAttribute('aria-hidden');
+    if (ready && ariaHidden !== null) frame.removeAttribute('aria-hidden');
+    if (!ready && ariaHidden !== 'true') frame.setAttribute('aria-hidden', 'true');
   }
 }

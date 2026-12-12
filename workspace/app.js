@@ -1,12 +1,12 @@
-import {presentFrames} from './auth/frame-presentation.mjs?v=20261031-startup';
+import {presentFrames} from './auth/frame-presentation.mjs?v=20261212-menu';
 import {installLeaveGuard} from './auth/leave-guard.mjs';
 import {createInquiryDestination} from './auth/inquiry-destination.mjs';
-import {openAppTab} from './auth/new-tab.mjs?v=20261202';
+import {openAppTab} from './auth/new-tab.mjs?v=20261212-menu';
 import {createNoticeFeed} from './auth/notices.mjs?v=20260930';
 import {createActivityFeed,activityKinds,decidePermission,createInboxClient} from './auth/activity.mjs?v=20261003-inbox-history';
 import {visibleWorkers,menuVisible,availableApps,introGroups} from './auth/presentation.mjs?v=20261003-inbox-history';
-import {createHubAuth} from './auth/hub-auth.mjs?v=20261031-remember';
-import {createConnection} from './auth/connection.mjs?v=20261202';
+import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261212-menu';
+import {createConnection} from './auth/connection.mjs?v=20261212-menu';
 'use strict';
 installLeaveGuard();
 const apps = [
@@ -22,7 +22,7 @@ const apps = [
 const paths={calendar:'M8 3v4m8-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1m3 9h2m4 0h2m-8 3h2',book:'M12 5v15M12 6C9 3 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-2-9 1',layers:'m12 3 10 5-10 5L2 8l10-5m-10 9 10 5 10-5M2 17l10 5 10-5',desk:'M3 4h18v12H3zM8 21h8m-4-5v5',calculator:'M5 2h14v20H5zM8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1',sync:'M3 8h15l-4-4m4 4-4 4M21 16H6l4-4m-4 4 4 4',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M13 3a4 4 0 0 1 0 8M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',building:'M4 21V3h12v18M16 9h4v12M2 21h20M8 7h1m3 0h1M8 11h1m3 0h1M8 15h1m3 0h1M8 21v-3h4v3',panel:'M3 4h18v16H3zM9 4v16m4-11 3 3-3 3',menu:'M4 6h16M4 12h16M4 18h16',close:'m6 6 12 12M18 6 6 18',reload:'M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 4M4 15l3 4a7 7 0 0 0 12-3'};
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const $=id=>document.getElementById(id);
-let role='teacher',selected='',tooltipTimer,actor=null,hubAuth=null,authBusy=false;
+let selected='',actor=null,hubAuth=null,authBusy=false;
 const popupConnections=new Set();
 let tabStatusTimer;
 const connections=new Map(),frames=new Map(),connectionStates=new Map();
@@ -55,13 +55,107 @@ const brokerUrl=window.SEDU_HUB_CONFIG?.brokerUrl||'';
 const mobile=matchMedia('(max-width:760px)');
 $('expand').innerHTML=icon('panel');$('open-menu').innerHTML=icon('menu');$('close-menu').innerHTML=icon('close');$('reload').innerHTML=icon('reload');$('close-help').innerHTML=icon('close');
 $('hub-login').addEventListener('submit',loginFromHeader);
-function hideTip(){clearTimeout(tooltipTimer);$('tooltip').hidden=true;document.querySelectorAll('[aria-describedby="tooltip"]').forEach(el=>el.removeAttribute('aria-describedby'));}
-$('tooltip').addEventListener('mouseenter',()=>clearTimeout(tooltipTimer));$('tooltip').addEventListener('mouseleave',hideTip);
-function showTip(button,app){if(document.body.classList.contains('expanded')||mobile.matches)return;hideTip();$('tooltip').innerHTML=`<strong>${app.name}</strong><small>${app.description}</small>`;$('tooltip').hidden=false;$('tooltip').style.top=Math.min(button.getBoundingClientRect().top,innerHeight-$('tooltip').offsetHeight-12)+'px';button.setAttribute('aria-describedby','tooltip');}
+const tip=$('tooltip');
+let tipOwner=null,tipTimer;
+function hideTip(){
+ clearTimeout(tipTimer);
+ if(!tipOwner)return;
+ tipOwner.removeAttribute('aria-describedby');
+ tipOwner=null;
+ tip.hidden=true;
+}
+function leaveTip(){
+ clearTimeout(tipTimer);
+ tipTimer=setTimeout(hideTip,150);
+}
+tip.addEventListener('mouseenter',()=>clearTimeout(tipTimer));
+tip.addEventListener('mouseleave',hideTip);
+document.addEventListener('pointerdown',event=>{
+ if(tipOwner&&!tipOwner.contains(event.target)&&!tip.contains(event.target))hideTip();
+});
+function showTip(button,app,info){
+ if(!info&&(document.body.classList.contains('expanded')||mobile.matches))return;
+ clearTimeout(tipTimer);
+ if(tipOwner===button)return;
+ hideTip();
+ tipOwner=button;
+ if(info)tip.textContent=app.description;
+ else{
+  const name=document.createElement('strong'),detail=document.createElement('small');
+  name.textContent=app.name;detail.textContent=app.description;tip.replaceChildren(name,detail);
+ }
+ tip.hidden=false;
+ const rect=button.getBoundingClientRect(),height=tip.offsetHeight;
+ const center=rect.top+rect.height/2;
+ const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+ const below=mobile.matches&&rect.bottom+height+20<=innerHeight;
+ tip.dataset.side=mobile.matches?(below?'below':'above'):'right';
+ if(mobile.matches){
+  const x=rect.left+rect.width/2,width=tip.offsetWidth;
+  const left=clamp(x-width+22,12,innerWidth-width-12);
+  tip.style.left=left+'px';
+  tip.style.top=clamp(below?rect.bottom+8:rect.top-height-8,8,innerHeight-height-8)+'px';
+  tip.style.setProperty('--tip-point',clamp(x-left,12,width-12)+'px');
+ }else{
+  const top=clamp(center-height/2,8,innerHeight-height-8);
+  tip.style.removeProperty('left');
+  tip.style.top=top+'px';
+  tip.style.setProperty('--tip-point',clamp(center-top,9,height-9)+'px');
+ }
+ button.setAttribute('aria-describedby','tooltip');
+}
+function bindTip(button,app,info=false){
+ const show=()=>showTip(button,app,info);
+ button.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')show();});
+ button.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&tipOwner===button)leaveTip();});
+ button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))show();});
+ button.addEventListener('blur',()=>{if(tipOwner===button)hideTip();});
+ if(info)button.addEventListener('click',e=>{
+  if(tipOwner===button&&e.pointerType==='touch')hideTip();
+  else show();
+ });
+}
+function navigationRow(app){
+ const row=document.createElement('div');
+ row.className='nav-row';
+ const button=document.createElement('button');
+ button.type='button';button.className='nav-item';button.dataset.app=app.id;
+ button.setAttribute('aria-label',app.name);
+ button.innerHTML=icon(app.icon)+'<span class="nav-copy"><strong>'+app.name+'</strong></span>';
+ button.onclick=()=>{selectApp(app.id);if(mobile.matches)closeMenu();};
+ bindTip(button,app);
+ const open=document.createElement('button');
+ open.className='nav-new-tab';open.type='button';
+ open.title=app.name+' 새 탭에서 열기';
+ open.setAttribute('aria-label',open.title);
+ open.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M10 4H4v16h16v-6"/></svg>';
+ open.onclick=()=>openInNewTab(app.id);
+ const info=document.createElement('button');
+ info.type='button';info.className='nav-info';
+ info.setAttribute('aria-label',app.name+' 설명');
+ info.append($('help').querySelector('svg').cloneNode(true));
+ bindTip(info,app,true);
+ for(const launch of [button,open]){
+  launch.addEventListener('pointerenter',()=>warmApp(app.id));
+  launch.addEventListener('focus',()=>warmApp(app.id));
+ }
+ row.append(button,open,info);
+ return row;
+}
 function drawNavigation(){
- $('navigation').replaceChildren();if(!actor)return;
- for(const staff of [false,true]){if(staff&&role==='teacher')continue;const group=document.createElement('section');group.className='nav-group';group.setAttribute('aria-label',staff?'실무자 운영':'수업 운영');group.innerHTML=`<h2 class="group-label">${staff?'실무자 운영':'수업 운영'}</h2>`;
- for(const app of apps.filter(a=>menuVisible(a)&&!!a.staff===staff&&actor?.apps.includes(a.id))){const button=document.createElement('button');button.className='nav-item';button.dataset.app=app.id;button.setAttribute('aria-label',`${app.name}, ${app.description}`);button.innerHTML=icon(app.icon)+`<span class="nav-copy"><strong>${app.name}</strong><small>${app.description}</small></span>`;button.addEventListener('click',()=>{selectApp(app.id);if(mobile.matches)closeMenu();});button.addEventListener('mouseenter',()=>showTip(button,app));button.addEventListener('mouseleave',()=>{tooltipTimer=setTimeout(hideTip,150);});button.addEventListener('focus',()=>showTip(button,app));button.addEventListener('blur',hideTip);const row=document.createElement('div');row.className='nav-row';const open=document.createElement('button');open.className='nav-new-tab';open.type='button';open.setAttribute('aria-label',app.name+' 새 탭에서 열기');open.title=app.name+' 새 탭에서 열기';open.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M10 4H4v16h16v-6"/></svg>';open.onclick=()=>openInNewTab(app.id);row.append(button,open);group.append(row);} $('navigation').append(group);}
+ hideTip();
+ const content=document.createDocumentFragment();
+ const available=availableApps(apps,actor);
+ for(const staff of [false,true]){
+  const entries=available.filter(app=>!!app.staff===staff);
+  if(!entries.length)continue;
+  const group=document.createElement('section'),heading=document.createElement('h2');
+  heading.textContent=staff?'실무자 운영':'수업 운영';heading.className='group-label';
+  group.className='nav-group';group.setAttribute('aria-label',heading.textContent);
+  group.append(heading,...entries.map(navigationRow));
+  content.append(group);
+ }
+ $('navigation').replaceChildren(content);
 }
 function setGate(title,message,retry=false,loading=false){$('hub-intro').hidden=true;$('loading-art').hidden=!loading;$('auth-gate').classList.toggle('is-loading',loading);$('auth-gate').setAttribute('aria-busy',String(loading));$('auth-gate').hidden=false;$('gate-title').textContent=title;$('gate-message').textContent=message;$('retry-connection').hidden=!retry;}
 // Embedding is a shell presentation policy; server app permissions remain authoritative.
@@ -79,10 +173,17 @@ function renderSelected(){
  }else if(state?.state==='error')setGate('앱에 연결하지 못했습니다',state.message,true);
  else setGate(external?'새 탭에서 이용하는 앱입니다':'로그인을 연결하고 있습니다…',external?'상단의 새 탭 열기를 누르면 추가 로그인 없이 같은 계정과 문의를 연결합니다.':(state?.message||'계정과 앱 사용 권한을 확인하고 있습니다.'),!!state?.message,!external);
 }
+function pruneClosedTabs(){
+ for(const item of popupConnections){
+  if(!item.target.closed)continue;
+  item.connection.stop();
+  popupConnections.delete(item);
+ }
+}
 function openInNewTab(id){
  const entry=actor?.appEntries[id];if(!entry)return;const expectedActor=actor;
  const url=appEntryUrl(id,entry.url);if(!url)return;
- for(const item of popupConnections)if(item.target.closed){item.connection.stop();popupConnections.delete(item);}
+ pruneClosedTabs();
  const item=openAppTab({appId:id,entry:url,brokerUrl,getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},onState:state=>{if(actor!==expectedActor)return;clearTimeout(tabStatusTimer);if(state==='ready'){inquiryConnected(id,expectedActor.uid);tabStatusTimer=setTimeout(()=>{$('tab-status').textContent='';},5000);}$('tab-status').textContent=state==='blocked'?'팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.':state==='ready'?'새 탭 로그인 연결 완료':state==='error'?'새 탭 연결에 실패했습니다. 해당 앱 메뉴에서 다시 시도해 주세요.':'새 탭에 연결하고 있습니다…';}});
  if(item){popupConnections.add(item);$('tab-status').textContent='새 탭에 연결하고 있습니다…';}
 }
@@ -113,8 +214,14 @@ function connectApp(id,external=false,startupRetry=0){
    if(actor!==expectedActor)return;
    if(['fees','synchro'].includes(id)&&startupRetry===0&&selected===id){connectApp(id,false,1);return;}
    connectionStates.set(id,{state:'error',message:'앱 화면을 불러오지 못했습니다. 다시 연결해 주세요.'});if(selected===id)renderSelected();
- },getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},onState:(state,message)=>{
-   if(actor!==expectedActor)return;if(id==='desk'&&state==='ready')deskResume.retried=false;if(state==='ready')inquiryConnected(id,expectedActor.uid);connectionStates.set(id,{state,message});if(selected===id)renderSelected();
+ },getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},onState:(state,message,delayed)=>{
+   if(actor!==expectedActor)return;
+   // The initial gate already covers the ticket exchange. Keep any slow warning visible.
+   if(state==='pending'&&!delayed)return;
+   if(id==='desk'&&state==='ready')deskResume.retried=false;
+   if(state==='ready')inquiryConnected(id,expectedActor.uid);
+   connectionStates.set(id,{state,message});
+   if(selected===id)renderSelected();
  }});
  connections.set(id,connection);
  // Configure navigation before insertion so the initial document is the app,
@@ -131,8 +238,14 @@ function selectApp(id){
  const app=apps.find(a=>a.id===id&&actor.apps.includes(a.id))||apps.find(a=>menuVisible(a)&&actor.apps.includes(a.id));
  if(!app){setGate('사용할 수 있는 앱이 없습니다','관리자에게 앱 사용 권한을 확인해 주세요.');return;}
  $('external').hidden=false;selected=app.id;$('loading-icon').innerHTML=icon(app.icon);hideTip();closeHelp(false);
- document.querySelectorAll('.nav-item').forEach(b=>{if(b.dataset.app===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
- document.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});
+ const active=$('navigation').querySelector('[aria-current]');
+ const next=$('navigation').querySelector('[data-app="'+app.id+'"]');
+ if(active!==next){
+  active?.removeAttribute('aria-current');
+  next?.setAttribute('aria-current','page');
+  // Clicked rows are already in view. Only scroll for indirect navigation.
+  if(next&&document.activeElement!==next&&!mobile.matches)next.scrollIntoView({block:'nearest'});
+ }
  $('current-app').textContent=app.name;$('current-app').title=app.name+' · '+app.description;$('app-description').textContent=app.description;document.title=`${app.name} · 에스에듀 허브`;
  const launchUrl=selected==='intranet'?appEntryUrl(selected,actor.appEntries[selected]?.url||app.url):app.url;if(!launchUrl)return;
  $('external').href=launchUrl;$('external-cta').href=launchUrl;$('reload').hidden=!!opensExternally(selected);
@@ -140,7 +253,7 @@ function selectApp(id){
  updateWorkspaceRoute();
 }
 async function enterSession(result){
-   actor=result;role=actor.role;$('hub-login').hidden=true;$('user-strip').hidden=false;$('user-name').textContent=actor.name;$('login-password').value='';
+   actor=result;$('hub-login').hidden=true;$('user-strip').hidden=false;$('user-name').textContent=actor.name;$('login-password').value='';
    $('choose-worker').hidden=!result.canSwitchWorker;$('choose-teacher').hidden=!result.canSwitchTeacher;$('change-password').hidden=!!result.selectedAccount;
    if(result.canSwitchWorker&&!result.selectedAccount){actor=null;drawNavigation();setGate('근무자 계정을 선택해 주세요','선택한 계정의 권한으로 업무를 시작합니다.');await showWorkers(true);}
    else{noticeFeed.start();activityFeed.start();drawNavigation();resumeInquiryDestination();$('current-app').focus();}
@@ -155,32 +268,53 @@ async function loginFromHeader(event){
  finally{authBusy=false;fields.disabled=false;$('remember-login').disabled=false;$('login-password').value='';}
 }
 async function logoutHub(){
- clearInquiryDestination();
- if(authBusy)return;authBusy=true;$('logout').disabled=true;actor=null;noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
- const logoutResults=await Promise.all([...connections.values(),...Array.from(popupConnections,x=>x.connection)].map(connection=>connection.logout().catch(()=>false)));connections.clear();popupConnections.clear();$('tab-status').textContent='';
+ if(authBusy)return;
+ authBusy=true;$('logout').disabled=true;actor=null;
+ resetAppTools();drawNavigation();
+ presentFrames(frames,'',null,$('frame-host'));
+ setGate('로그아웃 중입니다','연결된 앱에서 로그아웃하고 있습니다.');
+ noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
+ const logoutResults=await Promise.all([...connections.values(),...Array.from(popupConnections,x=>x.connection)].map(connection=>connection.logout().catch(()=>false)));connections.clear();popupConnections.clear();
  for(const frame of frames.values())frame.remove();frames.clear();connectionStates.clear();
  try{await hubAuth.logout();}finally{
-  $('hub-login').hidden=false;$('user-strip').hidden=true;$('logout').disabled=false;$('auth-state').textContent='로그인';$('current-app').textContent='작업공간';$('external').hidden=true;$('reload').hidden=true;drawNavigation();setGate('로그아웃되었습니다',logoutResults.every(Boolean)?'상단에서 다시 로그인할 수 있습니다.':'허브 로그아웃은 완료했습니다. 연결이 끊긴 앱이나 별도로 연 탭의 로그아웃은 해당 앱에서 확인해 주세요.');authBusy=false;$('login-id').focus();
+  $('hub-login').hidden=false;$('user-strip').hidden=true;$('logout').disabled=false;$('auth-state').textContent='로그인';setGate('로그아웃되었습니다',logoutResults.every(Boolean)?'상단에서 다시 로그인할 수 있습니다.':'허브 로그아웃은 완료했습니다. 연결이 끊긴 앱이나 별도로 연 탭의 로그아웃은 해당 앱에서 확인해 주세요.');authBusy=false;$('login-id').focus();
  }
 }
 $('logout').onclick=logoutHub;
 $('external').onclick=event=>{if(actor){event.preventDefault();connectApp(selected,true);}};
 $('retry-connection').onclick=()=>actor?connectApp(selected,opensExternally(selected)):bootAuthentication();
-function closeMenu(){document.body.classList.remove('menu-open');$('backdrop').hidden=true;$('open-menu').setAttribute('aria-expanded','false');$('topbar').inert=false;$('workspace').inert=false;$('sidebar').inert=mobile.matches;if(mobile.matches)$('open-menu').focus();}
+function closeMenu(){hideTip();document.body.classList.remove('menu-open');$('backdrop').hidden=true;$('open-menu').setAttribute('aria-expanded','false');$('topbar').inert=false;$('workspace').inert=false;$('sidebar').inert=mobile.matches;if(mobile.matches)$('open-menu').focus();}
 $('open-menu').onclick=()=>{closeActivity(false);closeNotice(false);closeHelp(false);document.body.classList.add('menu-open');$('backdrop').hidden=false;$('open-menu').setAttribute('aria-expanded','true');$('sidebar').inert=false;$('topbar').inert=true;$('workspace').inert=true;$('close-menu').focus();};
 $('close-menu').onclick=closeMenu;$('backdrop').onclick=closeMenu;
-$('expand').onclick=()=>{hideTip();const expanded=document.body.classList.toggle('expanded');$('expand').setAttribute('aria-checked',String(expanded));$('expand').title=expanded?'메뉴 설명 접기':'메뉴 설명 펼치기';};
+$('expand').onclick=()=>{hideTip();const expanded=document.body.classList.toggle('expanded');$('expand').setAttribute('aria-checked',String(expanded));$('expand').title=expanded?'앱 메뉴 접기':'앱 메뉴 펼치기';$('expand').setAttribute('aria-label',$('expand').title);};
 function closeHelp(restoreFocus=true){const wasOpen=!$('help-panel').hidden;$('help-panel').hidden=true;$('help').setAttribute('aria-expanded','false');if(wasOpen&&restoreFocus)$('help').focus();}
-$('help').onclick=()=>{closeActivity(false);closeNotice(false);const open=$('help-panel').hidden;$('help-panel').hidden=!open;$('help').setAttribute('aria-expanded',String(open));};
+$('help').onclick=()=>{closeActivity(false);closeNotice(false);const open=$('help-panel').hidden;$('help-panel').hidden=!open;$('help').setAttribute('aria-expanded',String(open));if(open)tick();};
 $('close-help').onclick=()=>closeHelp();
 document.addEventListener('pointerdown',event=>{if(!$('help-panel').contains(event.target)&&!$('help').contains(event.target))closeHelp(false);});
 $('reload').onclick=()=>connectApp(selected);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();closeHelp();closeNotice();closeActivity();if(document.body.classList.contains('menu-open'))closeMenu();}if(e.key==='Tab'&&document.body.classList.contains('menu-open')){const focusable=[$('close-menu'),...Array.from(document.querySelectorAll('.nav-item,.nav-new-tab')).filter(el=>el.getClientRects().length)];const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(tipOwner){hideTip();return;}closeHelp();closeNotice();closeActivity();if(document.body.classList.contains('menu-open'))closeMenu();}if(e.key==='Tab'&&document.body.classList.contains('menu-open')){const focusable=[$('close-menu'),...Array.from(document.querySelectorAll('#navigation button')).filter(el=>el.getClientRects().length)];const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 mobile.addEventListener('change',()=>{closeMenu();hideTip();});$('navigation').addEventListener('scroll',hideTip);window.addEventListener('resize',hideTip);
 const dateFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'long'}),timeFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-function tick(){const now=new Date();$('date').textContent=dateFormat.format(now);$('time').textContent=timeFormat.format(now);$('date').dateTime=now.toISOString();$('time').dateTime=now.toISOString();$('help-time').textContent=$('date').textContent+' · '+$('time').textContent+' (서울)';$('help-time').dateTime=now.toISOString();}tick();setInterval(tick,1000);
+function tick(){
+ if(document.hidden)return;
+ const now=new Date(),date=dateFormat.format(now),time=timeFormat.format(now),iso=now.toISOString();
+ if($('date').textContent!==date){$('date').textContent=date;$('date').dateTime=iso;}
+ $('time').textContent=time;$('time').dateTime=iso;
+ if(!$('help-panel').hidden){$('help-time').textContent=date+' · '+time+' (서울)';$('help-time').dateTime=iso;}
+}
+tick();setInterval(tick,1000);
+document.addEventListener('visibilitychange',tick);
 $('sidebar').inert=mobile.matches;$('external').hidden=true;$('reload').hidden=true;$('current-app').textContent='작업공간';
+function resetAppTools(){
+ pruneClosedTabs();
+ selected='';clearInquiryDestination();hideTip();closeHelp(false);
+ $('reload').hidden=true;$('external').hidden=true;$('external-panel').hidden=true;
+ $('current-app').textContent='작업공간';$('current-app').removeAttribute('title');
+ $('app-description').textContent='';$('connection-state').textContent='';document.title='에스에듀 허브';
+ clearTimeout(tabStatusTimer);$('tab-status').textContent='';
+}
 function invalidateSession(){
+ resetAppTools();
  actor=null;noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
  for(const c of connections.values())c.logout().catch(()=>{});
  for(const item of popupConnections)item.connection.logout().catch(()=>{});
@@ -189,19 +323,25 @@ function invalidateSession(){
  setGate('로그인 계정이 변경되었습니다','다른 허브 창에서 로그아웃하거나 계정이 변경되었습니다. 다시 로그인해 주세요.');
 }
 export async function bootAuthentication(sdkFactory){
- hubAuth ||= await createHubAuth({onInvalidated:invalidateSession,brokerUrl,recoveryUrl:window.SEDU_HUB_CONFIG?.recoveryUrl,...(sdkFactory?{sdkFactory}:{})});
- // Load the memory-only SDK while the user enters credentials, alongside server readiness.
- hubAuth.prepare().catch(()=>{});
- const ready=brokerUrl&&await hubAuth.available();
- if(ready){
-   authBusy=true;$('auth-state').textContent='저장된 로그인 확인 중';
-   try{const restored=await hubAuth.restore();if(restored){$('remember-login').checked=true;await enterSession(restored);}}
-   catch(error){setGate('로그인 상태를 확인하지 못했습니다','연결 상태를 확인한 후 다시 시도해 주세요.',true);}
-   finally{authBusy=false;}
- }
- $('hub-login').querySelector('fieldset').disabled=!ready;
- $('auth-state').textContent=ready?'로그인':'서버 연결 필요';
- if(!ready)setGate('통합 인증 서버 연결이 필요합니다','로그인 연동 코드는 준비되었지만 인증 서버와 앱별 수신 코드가 아직 운영 환경에 적용되지 않았습니다.',true);
+ if(authBusy||actor)return;
+ authBusy=true;
+ const fields=$('hub-login').querySelector('fieldset');
+ fields.disabled=true;
+ $('retry-connection').hidden=true;
+ $('auth-state').textContent='저장된 로그인 확인 중';
+ try{
+  hubAuth ||= await createHubAuth({onInvalidated:invalidateSession,brokerUrl,recoveryUrl:window.SEDU_HUB_CONFIG?.recoveryUrl,...(sdkFactory?{sdkFactory}:{})});
+  const {ready,restored}=brokerUrl?await checkStartup(hubAuth):{ready:false};
+  fields.disabled=!ready;
+  $('auth-state').textContent=ready?'로그인':'서버 연결 필요';
+  if(!ready)setGate('통합 인증 서버에 연결할 수 없습니다','잠시 후 다시 시도해 주세요.',true);
+  else if(restored){$('remember-login').checked=true;await enterSession(restored);}
+  else setGate('상단에서 로그인해 주세요','로그인하면 사용할 수 있는 앱이 표시됩니다.');
+ }catch{
+  fields.disabled=false;
+  $('auth-state').textContent='로그인';
+  setGate('로그인 상태를 확인하지 못했습니다','연결 상태를 확인한 후 다시 시도해 주세요.',true);
+ }finally{authBusy=false;}
 }
 if(document.querySelector('script[data-hub-start]'))bootAuthentication();
 
@@ -226,8 +366,6 @@ $('password-form').onsubmit=async e=>{e.preventDefault();if(passwordBusy)return;
 
 const warmedOrigins=new Set();
 function warmApp(id){const entry=actor?.appEntries[id];if(!entry)return;const origin=new URL(entry.url).origin;if(origin===location.origin||warmedOrigins.has(origin))return;warmedOrigins.add(origin);const link=document.createElement('link');link.rel='preconnect';link.href=origin;document.head.append(link);}
-$('navigation').addEventListener('pointerover',e=>{const id=e.target.closest('.nav-row')?.querySelector('[data-app]')?.dataset.app;if(id)warmApp(id);});
-$('navigation').addEventListener('focusin',e=>{const id=e.target.closest('.nav-row')?.querySelector('[data-app]')?.dataset.app;if(id)warmApp(id);});
 
 const workerPositions=['대표','원장','부원장','센터장','실장','과장','대리','주임','사원'];
 let workerBusy=false,workerRequired=false,teacherMode=false;
@@ -274,10 +412,11 @@ async function selectWorker(person,button){
  $('worker-dialog').querySelectorAll('button').forEach(b=>b.disabled=true);$('worker-result').textContent=person.name+' 계정으로 연결하고 있습니다…';
  try{
   noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
-  const results=await Promise.all([...connections.values(),...Array.from(popupConnections).filter(x=>!x.target.closed).map(x=>x.connection)].map(c=>c.logout().catch(()=>false)));
-  connections.clear();if(results.every(Boolean))popupConnections.clear();else for(const item of popupConnections)if(item.target.closed)popupConnections.delete(item);for(const frame of frames.values())frame.remove();frames.clear();connectionStates.clear();actor=null;drawNavigation();
+  pruneClosedTabs();
+  const results=await Promise.all([...connections.values(),...Array.from(popupConnections,x=>x.connection)].map(c=>c.logout().catch(()=>false)));
+  connections.clear();if(results.every(Boolean))popupConnections.clear();else pruneClosedTabs();for(const frame of frames.values())frame.remove();frames.clear();connectionStates.clear();actor=null;drawNavigation();
   if(results.some(x=>!x))throw Error('일부 앱의 로그아웃을 확인하지 못했습니다. 별도로 열린 앱 탭을 닫은 뒤 다시 선택해 주세요.');
-  actor=await hubAuth.switchWorker(person.uid,teacherMode);role=actor.role;$('choose-teacher').hidden=!actor.canSwitchTeacher;$('user-name').textContent=actor.name;$('change-password').hidden=true;
+  actor=await hubAuth.switchWorker(person.uid,teacherMode);$('choose-teacher').hidden=!actor.canSwitchTeacher;$('user-name').textContent=actor.name;$('change-password').hidden=true;
    workerRequired=false;$('worker-dialog').close();noticeFeed.start();activityFeed.start();drawNavigation();resumeInquiryDestination();
  }catch(error){workerRequired=true;$('worker-cancel').textContent='로그아웃';$('worker-result').textContent=error.message;setGate('근무자 계정 선택이 필요합니다','계정 연결을 완료한 뒤 앱을 이용할 수 있습니다.');}
  finally{workerBusy=false;$('worker-dialog').querySelectorAll('button').forEach(b=>b.disabled=false);button.classList.remove('is-connecting');button.querySelector('.worker-card-hint').textContent=person.position==='공용 계정'?'공용으로 시작':'선택하여 시작';if($('worker-dialog').open)button.focus();}
@@ -287,11 +426,11 @@ function showIntro(){
  if(!actor)return;
  selected='';clearInquiryDestination();
  hideTip();closeHelp(false);closeNotice(false);closeActivity(false);
- for(const frame of frames.values())frame.hidden=true;
+ presentFrames(frames,'',null,$('frame-host'));
  $('auth-gate').hidden=true;$('external-panel').hidden=true;$('hub-intro').hidden=false;
  $('reload').hidden=true;$('external').hidden=true;$('current-app').textContent='시작 화면';$('current-app').removeAttribute('title');document.title='에스에듀 허브';
  $('app-description').textContent='필요한 업무 앱을 선택해 시작하세요.';$('connection-state').textContent='';
- document.querySelectorAll('.nav-item').forEach(b=>b.removeAttribute('aria-current'));
+ $('navigation').querySelector('[aria-current]')?.removeAttribute('aria-current');
  $('intro-greeting').textContent=actor.name+(actor.name.endsWith('님')?'':'님')+', 반갑습니다.';
  const available=availableApps(apps,actor);$('intro-app-count').textContent=available.length+'개의 연결';$('intro-apps').replaceChildren();
  $('intro-menu-title').textContent=actor.role==='teacher'?'선생님의 수업 작업공간':'실무자의 업무 작업공간';
