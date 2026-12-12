@@ -19,6 +19,26 @@ export function normalizeActivity(rows,actor,sourceApp){
   return [{id:key,kind:row.kind,appId:kind.app,title,summary:text(row.summary,240),createdAt:new Date(at).toISOString(),request:!!kind.request&&row.resolved!==true,resolved:row.resolved===true,...(row.kind==='permission-request'&&typeof row.actionId==='string'&&row.actionId.length<=240&&!/[\/\x00-\x1f]/.test(row.actionId)?{actionId:row.actionId}:{})}];
  });
 }
+// The portal alone authorizes the selected staff member's temporary read session.
+// Never retry ordinary 403/5xx failures, or use a URL taken from an error response.
+async function fetchActivitySource({source,actor,token,getToken,fetcher,signal,current}){
+ const post=(url,credential,body)=>fetcher(url,{
+  method:'POST',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
+  body:JSON.stringify(body),signal,cache:'no-store',redirect:source.staffSessionUrl?'error':'follow'
+ });
+ const body=source.callable?{data:{}}:{};
+ const response=await post(source.url,token,body);
+ if(response.status!==409||source.appId!=='teacher-portal'||actor.role!=='staff'||!source.staffSessionUrl)return response;
+ const reason=await response.json();
+ if(reason.code!=='STAFF_READ_SESSION_REQUIRED'||!current())throw Error('Session unavailable');
+ const session=await post(source.staffSessionUrl,token,{mode:'staffReadSession'});
+ if(!session.ok)throw Error('Session unavailable');
+ const result=await session.json();
+ if(result.success!==true||result.readOnly!==true||!current())throw Error('Session unavailable');
+ const refreshed=await getToken(true);
+ if(!current())throw Error('Session changed');
+ return post(source.url,refreshed,body);
+}
 export function createActivityFeed({getActor,getToken,onChange,sources,inbox=null,fetcher=fetch,timers={setInterval:(fn,ms)=>setInterval(fn,ms),clearInterval:id=>clearInterval(id)},isHidden=()=>typeof document!=='undefined'&&document.hidden}){
  let epoch=0,active=false,busy=false,interval,controllers=[],items=[],statuses=[],read=new Set(),history=[],archived=[],nextCursor=null,pendingState=null;
  function emit(){onChange({items:items.map(item=>({...item,read:item.read===true||read.has(item.id+'@'+item.createdAt)})),sources:statuses,loading:busy,history,archived,nextCursor});}
@@ -33,7 +53,8 @@ export function createActivityFeed({getActor,getToken,onChange,sources,inbox=nul
    const controller=new AbortController();controllers.push(controller);const deadline=setTimeout(()=>controller.abort(),15000);
    let state='ready',pending=[];
    try{
-    const response=await fetcher(source.url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(source.callable?{data:{}}:{}),signal:controller.signal,cache:'no-store'});
+    const response=await fetchActivitySource({source,actor,token,getToken,fetcher,signal:controller.signal,
+     current:()=>!controller.signal.aborted&&version===epoch&&getActor()===actor});
     if(!response.ok)throw Error('unavailable');const raw=await response.json(),payload=source.callable?raw.result:raw;
     if(!payload||payload.recipientUid!==actor.uid||!Array.isArray(payload.items))throw Error('invalid response');
     collected.push(...normalizeActivity(payload.items,actor,source.appId));

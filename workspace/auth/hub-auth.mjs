@@ -115,7 +115,7 @@ export async function createHubAuth({brokerUrl,recoveryUrl='https://asia-northea
         throw Error('비밀번호를 변경하지 못했습니다. 다시 로그인한 후 시도해 주세요.');
       }
     },
-    async getIdToken(){if(!sdk?.user||!actor||(ownerUid&&sdk.user.uid!==ownerUid))throw Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');const selected=(usingWorker?workerSdk:sdk).user;if(selected?.uid!==actor.uid)throw Error("로그인 계정이 변경되었습니다.");return selected.getIdToken();},
+    async getIdToken(forceRefresh=false){if(!sdk?.user||!actor||(ownerUid&&sdk.user.uid!==ownerUid))throw Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');const selected=(usingWorker?workerSdk:sdk).user;if(selected?.uid!==actor.uid)throw Error("로그인 계정이 변경되었습니다.");return selected.getIdToken(forceRefresh);},
     async logout(){ownerUid=null;remember=false;forget();generation++;roster=null;teacherRoster=null;actor=null;usingWorker=false;await workerSdk?.logout();await sdk?.logout();}
   };
 }

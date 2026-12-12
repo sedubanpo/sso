@@ -3,9 +3,9 @@ import {installLeaveGuard} from './auth/leave-guard.mjs';
 import {createInquiryDestination} from './auth/inquiry-destination.mjs';
 import {openAppTab} from './auth/new-tab.mjs?v=20261212-menu';
 import {createNoticeFeed} from './auth/notices.mjs?v=20260930';
-import {createActivityFeed,activityKinds,decidePermission,createInboxClient} from './auth/activity.mjs?v=20261003-inbox-history';
+import {createActivityFeed,activityKinds,decidePermission,createInboxClient} from './auth/activity.mjs?v=20261212-staff';
 import {visibleWorkers,menuVisible,availableApps,introGroups} from './auth/presentation.mjs?v=20261003-inbox-history';
-import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261212-menu';
+import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261212-staff';
 import {createConnection} from './auth/connection.mjs?v=20261212-menu';
 'use strict';
 installLeaveGuard();
@@ -450,11 +450,11 @@ const activitySources=window.SEDU_HUB_CONFIG?.activitySources||[
  {appId:'desk',label:'데스크 포털',url:'https://desk-portal-api-furtzykzmq-du.a.run.app/v1/desk/getHubNotifications'},
  {appId:'lms',label:'S-LMS 권한 요청',staffOnly:true,url:permissionApi,callable:true},
  {appId:'lms',label:'S-LMS',url:'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/hubActivityApi',callable:true},
- {appId:'teacher-portal',label:'강사 포털',url:'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/teacherPortalNotifications'}
+ {appId:'teacher-portal',label:'강사 포털',url:'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/teacherPortalNotifications',staffSessionUrl:'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/teacherPortalBootstrap'}
 ];
 let permissionBusy=false;
 let activityView={items:[],sources:[],loading:false},activityFilter='all';
-const activityFeed=createActivityFeed({getActor:()=>actor,getToken:()=>hubAuth.getIdToken(),sources:activitySources,inbox:createInboxClient((window.SEDU_HUB_CONFIG?.brokerUrl||'')+'/inbox'),onChange:state=>{activityView=state;renderActivity();}});
+const activityFeed=createActivityFeed({getActor:()=>actor,getToken:force=>hubAuth.getIdToken(force),sources:activitySources,inbox:createInboxClient((window.SEDU_HUB_CONFIG?.brokerUrl||'')+'/inbox'),onChange:state=>{activityView=state;renderActivity();}});
 const activityDateFormat = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
 function closeActivity(focus=true){
  const panel = $('activity-panel');

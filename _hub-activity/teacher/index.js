@@ -18,8 +18,13 @@ exports.teacherPortalNotifications = onRequest({region:'asia-northeast3',timeout
     }
     const who=await account();
     if(!who.name)throw Error('Missing teacher identity');
+    // A hub login can predate the portal's short-lived, read-only staff session.
+    // Tell only the authorized STAFF caller to refresh via the portal's own check.
+    if(who.role==='STAFF'&&!(Number(claims.portalStaffReadUntil)>Date.now()/1000+60)){
+      return res.status(409).json({code:'STAFF_READ_SESSION_REQUIRED'});
+    }
     const result=await require('./hub-notifications')[['INSTRUCTOR','TEACHER'].includes(who.role)?'load':'loadIssues']({uid:claims.uid,name:who.name,token});
     const fresh=await account();if(fresh.name!==who.name||fresh.role!==who.role)throw Object.assign(Error('Changed identity'),{code:'auth/denied'});
     return res.json(result);
-  }catch(error){return res.status(String(error.code||'').startsWith('auth/')?403:503).json({error:'시수 동의 알림을 확인하지 못했습니다.'});}
+  }catch(error){return res.status(String(error.code||'').startsWith('auth/')?403:503).json({error:'강사 포털 알림을 확인하지 못했습니다.'});}
 });
