@@ -19,7 +19,24 @@ const apps = [
  {id:'accounts',name:'계정 관리',description:'학생 상태와 강사 계정 관리',url:'https://sedubanpo.github.io/s-lms/account-management/',icon:'users',staff:true},
  {id:'intranet',name:'인트라넷',description:'일일 업무와 학원 내부 소통',url:'https://sedu-intranet-prod.web.app/?v=daily-workspace-20260906',icon:'building',staff:true,external:true}
 ];
-const paths={calendar:'M8 3v4m8-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1m3 9h2m4 0h2m-8 3h2',book:'M12 5v15M12 6C9 3 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-2-9 1',layers:'m12 3 10 5-10 5L2 8l10-5m-10 9 10 5 10-5M2 17l10 5 10-5',desk:'M3 4h18v12H3zM8 21h8m-4-5v5',calculator:'M5 2h14v20H5zM8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1',sync:'M3 8h15l-4-4m4 4-4 4M21 16H6l4-4m-4 4 4 4',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M13 3a4 4 0 0 1 0 8M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',building:'M4 21V3h12v18M16 9h4v12M2 21h20M8 7h1m3 0h1M8 11h1m3 0h1M8 15h1m3 0h1M8 21v-3h4v3',panel:'M3 4h18v16H3zM9 4v16m4-11 3 3-3 3',menu:'M4 6h16M4 12h16M4 18h16',close:'m6 6 12 12M18 6 6 18',reload:'M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 4M4 15l3 4a7 7 0 0 0 12-3'};
+const paths={
+ shield:'M12 2 3 6v6c0 5 6 8 9 10 3-2 9-5 9-10V6ZM8 12l3 3 5-6',
+ briefcase:'M3 7h18v13H3zm5 0V4h8v3m-13 5h18m-9-1v3',
+ forward:'M4 12h15m-6-6 6 6-6 6',
+ newTab:'M14 3h7v7m0-7L10 14M10 4H4v16h16v-6',
+ calendar:'M8 3v4m8-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1m3 9h2m4 0h2m-8 3h2',
+ book:'M12 5v15M12 6C9 3 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-2-9 1',
+ layers:'m12 3 10 5-10 5L2 8l10-5m-10 9 10 5 10-5M2 17l10 5 10-5',
+ desk:'M3 4h18v12H3zM8 21h8m-4-5v5',
+ calculator:'M5 2h14v20H5zM8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1',
+ sync:'M3 8h15l-4-4m4 4-4 4M21 16H6l4-4m-4 4 4 4',
+ users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M13 3a4 4 0 0 1 0 8M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+ building:'M4 21V3h12v18M16 9h4v12M2 21h20M8 7h1m3 0h1M8 11h1m3 0h1M8 15h1m3 0h1M8 21v-3h4v3',
+ panel:'M3 4h18v16H3zM9 4v16m4-11 3 3-3 3',
+ menu:'M4 6h16M4 12h16M4 18h16',
+ close:'m6 6 12 12M18 6 6 18',
+ reload:'M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 4M4 15l3 4a7 7 0 0 0 12-3'
+};
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const $=id=>document.getElementById(id);
 let selected='',actor=null,hubAuth=null,authBusy=false;
@@ -35,7 +52,7 @@ function updateWorkspaceRoute(){
 function clearInquiryDestination(){
  inquiryDestination.clear();
  updateWorkspaceRoute();
- if(selected==='intranet'&&actor?.appEntries?.intranet){$('external').href=actor.appEntries.intranet.url;$('external-cta').href=actor.appEntries.intranet.url;}
+ if(selected==='intranet'&&actor?.appEntries?.intranet){$('external').href=actor.appEntries.intranet.url;}
 }
 function resumeInquiryDestination(){
  try{if(inquiryDestination.resume(actor)){selectApp('intranet');return;}}
@@ -53,7 +70,7 @@ function inquiryConnected(id,uid){
 }
 const brokerUrl=window.SEDU_HUB_CONFIG?.brokerUrl||'';
 const mobile=matchMedia('(max-width:760px)');
-$('expand').innerHTML=icon('panel');$('open-menu').innerHTML=icon('menu');$('close-menu').innerHTML=icon('close');$('reload').innerHTML=icon('reload');$('close-help').innerHTML=icon('close');
+$('expand').innerHTML=icon('panel');$('open-menu').innerHTML=icon('menu');$('close-menu').innerHTML=icon('close');$('reload').innerHTML=icon('reload');for(const id of ['close-help','notice-close','activity-close','password-close'])$(id).innerHTML=icon('close');
 $('hub-login').addEventListener('submit',loginFromHeader);
 const tip=$('tooltip');
 let tipOwner=null,tipTimer;
@@ -128,7 +145,7 @@ function navigationRow(app){
  open.className='nav-new-tab';open.type='button';
  open.title=app.name+' 새 탭에서 열기';
  open.setAttribute('aria-label',open.title);
- open.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M10 4H4v16h16v-6"/></svg>';
+ open.innerHTML=icon('newTab');
  open.onclick=()=>openInNewTab(app.id);
  const info=document.createElement('button');
  info.type='button';info.className='nav-info';
@@ -157,7 +174,21 @@ function drawNavigation(){
  }
  $('navigation').replaceChildren(content);
 }
-function setGate(title,message,retry=false,loading=false){$('hub-intro').hidden=true;$('loading-art').hidden=!loading;$('auth-gate').classList.toggle('is-loading',loading);$('auth-gate').setAttribute('aria-busy',String(loading));$('auth-gate').hidden=false;$('gate-title').textContent=title;$('gate-message').textContent=message;$('retry-connection').hidden=!retry;}
+function setGate(title,message,retry=false,loading=false){
+ $('hub-intro').hidden=true;
+ $('external-panel').hidden=true;
+ const gate=$('auth-gate');
+ gate.hidden=false;
+ gate.classList.toggle('is-loading',loading);
+ gate.setAttribute('aria-busy',String(loading));
+ $('loading-art').hidden=!loading;
+ $('gate-logo').hidden=loading||!!actor;
+ $('gate-title').textContent=title;
+ $('gate-message').textContent=message;
+ $('retry-connection').hidden=!retry;
+ $('gate-login').hidden=$('hub-login').hidden||$('login-id').disabled;
+}
+$('gate-login').onclick=()=>$('login-id').focus();
 // Embedding is a shell presentation policy; server app permissions remain authoritative.
 function opensExternally(id){return id==='intranet'||(id!=='synchro'&&!!actor?.appEntries[id]?.external);}
 function renderSelected(){
@@ -166,12 +197,17 @@ function renderSelected(){
  const external=opensExternally(selected);
  $('connection-state').textContent=state?.state==='ready'?'인증 연결 완료':state?.message||(external?'새 탭에서 연결':'인증 연결 중');
  presentFrames(frames,selected,state?.state,$('frame-host'));
- $('external-panel').hidden=true;
- if(state?.state==='ready'){
-   if(external){setGate('새 탭에서 연결되었습니다','열린 앱 탭에서 업무를 이어가세요.');}
-   else $('auth-gate').hidden=true;
- }else if(state?.state==='error')setGate('앱에 연결하지 못했습니다',state.message,true);
- else setGate(external?'새 탭에서 이용하는 앱입니다':'로그인을 연결하고 있습니다…',external?'상단의 새 탭 열기를 누르면 추가 로그인 없이 같은 계정과 문의를 연결합니다.':(state?.message||'계정과 앱 사용 권한을 확인하고 있습니다.'),!!state?.message,!external);
+ $('external-panel').hidden=!external;
+ if(external){
+  $('auth-gate').hidden=true;
+  $('external-symbol').innerHTML=icon(app.icon);
+  $('external-title').textContent=app.name;
+  const intake=app.id==='intranet'&&inquiryDestination.query(app.id).includes('inquiry=');
+  $('external-description').textContent=actor.name+' 계정으로 새 탭에서 '+(intake?'문의 등록을':'업무를')+' 이어갈 수 있습니다.';
+  $('external-label').textContent=app.name+' 새 탭에서 열기';
+ }else if(state?.state==='ready')$('auth-gate').hidden=true;
+ else if(state?.state==='error')setGate('앱에 연결하지 못했습니다',state.message,true);
+ else setGate(app.name+'에 연결하고 있습니다',state?.message||'계정과 앱 사용 권한을 확인하고 있습니다.',!!state?.message,true);
 }
 function pruneClosedTabs(){
  for(const item of popupConnections){
@@ -184,8 +220,27 @@ function openInNewTab(id){
  const entry=actor?.appEntries[id];if(!entry)return;const expectedActor=actor;
  const url=appEntryUrl(id,entry.url);if(!url)return;
  pruneClosedTabs();
- const item=openAppTab({appId:id,entry:url,brokerUrl,getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},onState:state=>{if(actor!==expectedActor)return;clearTimeout(tabStatusTimer);if(state==='ready'){inquiryConnected(id,expectedActor.uid);tabStatusTimer=setTimeout(()=>{$('tab-status').textContent='';},5000);}$('tab-status').textContent=state==='blocked'?'팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.':state==='ready'?'새 탭 로그인 연결 완료':state==='error'?'새 탭 연결에 실패했습니다. 해당 앱 메뉴에서 다시 시도해 주세요.':'새 탭에 연결하고 있습니다…';}});
- if(item){popupConnections.add(item);$('tab-status').textContent='새 탭에 연결하고 있습니다…';}
+ const item=openAppTab({
+  appId:id,entry:url,brokerUrl,
+  getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},
+  onState:state=>{
+   if(actor!==expectedActor)return;
+   if(state==='ready')inquiryConnected(id,expectedActor.uid);
+   showTabStatus(state);
+  }
+ });
+ if(item){popupConnections.add(item);showTabStatus('pending');}
+}
+function showTabStatus(state){
+ const message={
+  blocked:'팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.',
+  ready:'새 탭에 연결했습니다.',
+  error:'새 탭에 연결하지 못했습니다. 앱 메뉴에서 다시 시도해 주세요.'
+ };
+ clearTimeout(tabStatusTimer);
+ $('tab-status').textContent=message[state]||'새 탭에 연결하고 있습니다…';
+ // Don't leave a stale banner over the workspace if a tab is closed during login.
+ tabStatusTimer=setTimeout(()=>{$('tab-status').textContent='';},state==='ready'?4000:10000);
 }
 const deskResume = {started:0,retried:false};
 function resumeDeskConnection(){
@@ -213,7 +268,7 @@ function connectApp(id,external=false,startupRetry=0){
  onStartupTimeout:()=>{
    if(actor!==expectedActor)return;
    if(['fees','synchro'].includes(id)&&startupRetry===0&&selected===id){connectApp(id,false,1);return;}
-   connectionStates.set(id,{state:'error',message:'앱 화면을 불러오지 못했습니다. 다시 연결해 주세요.'});if(selected===id)renderSelected();
+   connectionStates.set(id,{state:'error',message:'앱 화면을 불러오지 못했습니다. 다시 연결해 주세요.'});if(selected===id)renderSelected();else if(!selected)updateIntroConnection(id);
  },getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},onState:(state,message,delayed)=>{
    if(actor!==expectedActor)return;
    // The initial gate already covers the ticket exchange. Keep any slow warning visible.
@@ -221,7 +276,7 @@ function connectApp(id,external=false,startupRetry=0){
    if(id==='desk'&&state==='ready')deskResume.retried=false;
    if(state==='ready')inquiryConnected(id,expectedActor.uid);
    connectionStates.set(id,{state,message});
-   if(selected===id)renderSelected();
+   if(selected===id)renderSelected();else if(!selected)updateIntroConnection(id);
  }});
  connections.set(id,connection);
  // Configure navigation before insertion so the initial document is the app,
@@ -234,7 +289,7 @@ function connectApp(id,external=false,startupRetry=0){
 function selectApp(id){
  if(!actor)return;
  if(id!=='intranet')inquiryDestination.clear();
- $('hub-intro').hidden=true;
+ $('hub-intro').hidden=true;closeActivity(false);closeNotice(false);
  const app=apps.find(a=>a.id===id&&actor.apps.includes(a.id))||apps.find(a=>menuVisible(a)&&actor.apps.includes(a.id));
  if(!app){setGate('사용할 수 있는 앱이 없습니다','관리자에게 앱 사용 권한을 확인해 주세요.');return;}
  $('external').hidden=false;selected=app.id;$('loading-icon').innerHTML=icon(app.icon);hideTip();closeHelp(false);
@@ -248,12 +303,12 @@ function selectApp(id){
  }
  $('current-app').textContent=app.name;$('current-app').title=app.name+' · '+app.description;$('app-description').textContent=app.description;document.title=`${app.name} · 에스에듀 허브`;
  const launchUrl=selected==='intranet'?appEntryUrl(selected,actor.appEntries[selected]?.url||app.url):app.url;if(!launchUrl)return;
- $('external').href=launchUrl;$('external-cta').href=launchUrl;$('reload').hidden=!!opensExternally(selected);
+ $('external').href=launchUrl;$('reload').hidden=!!opensExternally(selected);
  if(!connections.has(selected)&&!opensExternally(selected))connectApp(selected);else renderSelected();
  updateWorkspaceRoute();
 }
 async function enterSession(result){
-   actor=result;$('hub-login').hidden=true;$('user-strip').hidden=false;$('user-name').textContent=actor.name;$('login-password').value='';
+   actor=result;$('hub-login').hidden=true;$('user-strip').hidden=false;$('user-name').textContent=actor.name;$('user-name').title=actor.name;$('login-password').value='';
    $('choose-worker').hidden=!result.canSwitchWorker;$('choose-teacher').hidden=!result.canSwitchTeacher;$('change-password').hidden=!!result.selectedAccount;
    if(result.canSwitchWorker&&!result.selectedAccount){actor=null;drawNavigation();setGate('근무자 계정을 선택해 주세요','선택한 계정의 권한으로 업무를 시작합니다.');await showWorkers(true);}
    else{noticeFeed.start();activityFeed.start();drawNavigation();resumeInquiryDestination();$('current-app').focus();}
@@ -261,11 +316,17 @@ async function enterSession(result){
 async function loginFromHeader(event){
  event.preventDefault();if(authBusy||event.isComposing)return;authBusy=true;
  const fields=$('hub-login').querySelector('fieldset'),password=$('login-password').value;fields.disabled=true;$('remember-login').disabled=true;$('auth-state').textContent='로그인 중';
+ $('login-label').textContent='확인 중';$('forgot-password').disabled=true;
+ setGate('로그인하고 있습니다','계정과 사용할 수 있는 앱을 확인하고 있습니다.');
  try{
    const result=await hubAuth.login($('login-id').value,password,$('remember-login').checked);if(!result)return;
    await enterSession(result);
  }catch(error){$('auth-state').textContent='로그인 실패';setGate('로그인하지 못했습니다',error.message||'로그인 정보를 확인해 주세요.');}
- finally{authBusy=false;fields.disabled=false;$('remember-login').disabled=false;$('login-password').value='';}
+ finally{
+  authBusy=false;fields.disabled=false;$('remember-login').disabled=false;$('login-password').value='';
+  $('login-label').textContent='로그인';$('forgot-password').disabled=false;
+  if(!$('hub-login').hidden)$('gate-login').hidden=false;
+ }
 }
 async function logoutHub(){
  if(authBusy)return;
@@ -281,18 +342,28 @@ async function logoutHub(){
  }
 }
 $('logout').onclick=logoutHub;
-$('external').onclick=event=>{if(actor){event.preventDefault();connectApp(selected,true);}};
+$('external').onclick=event=>{event.preventDefault();if(actor)openInNewTab(selected);};
+$('external-cta').onclick=()=>{if(actor&&selected&&opensExternally(selected))openInNewTab(selected);};
 $('retry-connection').onclick=()=>actor?connectApp(selected,opensExternally(selected)):bootAuthentication();
-function closeMenu(){hideTip();document.body.classList.remove('menu-open');$('backdrop').hidden=true;$('open-menu').setAttribute('aria-expanded','false');$('topbar').inert=false;$('workspace').inert=false;$('sidebar').inert=mobile.matches;if(mobile.matches)$('open-menu').focus();}
+function closeMenu(){const wasOpen=document.body.classList.contains('menu-open');hideTip();document.body.classList.remove('menu-open');$('backdrop').hidden=true;$('open-menu').setAttribute('aria-expanded','false');$('topbar').inert=false;$('workspace').inert=false;$('sidebar').inert=mobile.matches;if(wasOpen&&mobile.matches)$('open-menu').focus();}
 $('open-menu').onclick=()=>{closeActivity(false);closeNotice(false);closeHelp(false);document.body.classList.add('menu-open');$('backdrop').hidden=false;$('open-menu').setAttribute('aria-expanded','true');$('sidebar').inert=false;$('topbar').inert=true;$('workspace').inert=true;$('close-menu').focus();};
 $('close-menu').onclick=closeMenu;$('backdrop').onclick=closeMenu;
 $('expand').onclick=()=>{hideTip();const expanded=document.body.classList.toggle('expanded');$('expand').setAttribute('aria-checked',String(expanded));$('expand').title=expanded?'앱 메뉴 접기':'앱 메뉴 펼치기';$('expand').setAttribute('aria-label',$('expand').title);};
 function closeHelp(restoreFocus=true){const wasOpen=!$('help-panel').hidden;$('help-panel').hidden=true;$('help').setAttribute('aria-expanded','false');if(wasOpen&&restoreFocus)$('help').focus();}
-$('help').onclick=()=>{closeActivity(false);closeNotice(false);const open=$('help-panel').hidden;$('help-panel').hidden=!open;$('help').setAttribute('aria-expanded',String(open));if(open)tick();};
+$('help').onclick=()=>{
+ if(!$('help-panel').hidden){closeHelp();return;}
+ closeActivity(false);closeNotice(false);
+ $('help-panel').hidden=false;
+ $('help').setAttribute('aria-expanded','true');
+ $('help-action').textContent=!actor?'개인 기기에서만 로그인 유지를 선택하세요. 로그아웃하면 저장된 로그인도 해제됩니다.':
+  !selected?'다른 앱으로 이동한 뒤에도 열어 둔 앱을 선택하면 기존 화면으로 돌아갑니다.':
+  opensExternally(selected)?'화면 가운데의 새 탭 열기 버튼을 누르세요. 탭이 열리지 않으면 브라우저에서 팝업을 허용해 주세요.':
+  '화면이 보이지 않으면 상단의 다시 불러오기 또는 새 탭 열기를 이용하세요.';
+ tick();$('close-help').focus({preventScroll:true});
+};
 $('close-help').onclick=()=>closeHelp();
-document.addEventListener('pointerdown',event=>{if(!$('help-panel').contains(event.target)&&!$('help').contains(event.target))closeHelp(false);});
 $('reload').onclick=()=>connectApp(selected);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(tipOwner){hideTip();return;}closeHelp();closeNotice();closeActivity();if(document.body.classList.contains('menu-open'))closeMenu();}if(e.key==='Tab'&&document.body.classList.contains('menu-open')){const focusable=[$('close-menu'),...Array.from(document.querySelectorAll('#navigation button')).filter(el=>el.getClientRects().length)];const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(e.key==='Escape'){if(tipOwner){hideTip();return;}closeHelp();closeNotice();closeActivity();if(document.body.classList.contains('menu-open'))closeMenu();}if(e.key==='Tab'&&document.body.classList.contains('menu-open')){const focusable=[$('close-menu'),...Array.from(document.querySelectorAll('#navigation button')).filter(el=>el.getClientRects().length)];const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 mobile.addEventListener('change',()=>{closeMenu();hideTip();});$('navigation').addEventListener('scroll',hideTip);window.addEventListener('resize',hideTip);
 const dateFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'long'}),timeFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function tick(){
@@ -308,7 +379,10 @@ $('sidebar').inert=mobile.matches;$('external').hidden=true;$('reload').hidden=t
 function resetAppTools(){
  pruneClosedTabs();
  selected='';clearInquiryDestination();hideTip();closeHelp(false);
+ closeMenu();clearIntro();
  $('reload').hidden=true;$('external').hidden=true;$('external-panel').hidden=true;
+ $('external').removeAttribute('href');$('external-description').textContent='';
+ $('user-name').textContent='';$('user-name').removeAttribute('title');
  $('current-app').textContent='작업공간';$('current-app').removeAttribute('title');
  $('app-description').textContent='';$('connection-state').textContent='';document.title='에스에듀 허브';
  clearTimeout(tabStatusTimer);$('tab-status').textContent='';
@@ -329,6 +403,7 @@ export async function bootAuthentication(sdkFactory){
  fields.disabled=true;
  $('retry-connection').hidden=true;
  $('auth-state').textContent='저장된 로그인 확인 중';
+ setGate('로그인 상태를 확인하고 있습니다','잠시만 기다려 주세요.');
  try{
   hubAuth ||= await createHubAuth({onInvalidated:invalidateSession,brokerUrl,recoveryUrl:window.SEDU_HUB_CONFIG?.recoveryUrl,...(sdkFactory?{sdkFactory}:{})});
   const {ready,restored}=brokerUrl?await checkStartup(hubAuth):{ready:false};
@@ -336,7 +411,7 @@ export async function bootAuthentication(sdkFactory){
   $('auth-state').textContent=ready?'로그인':'서버 연결 필요';
   if(!ready)setGate('통합 인증 서버에 연결할 수 없습니다','잠시 후 다시 시도해 주세요.',true);
   else if(restored){$('remember-login').checked=true;await enterSession(restored);}
-  else setGate('상단에서 로그인해 주세요','로그인하면 사용할 수 있는 앱이 표시됩니다.');
+  else setGate('상단에서 로그인해 주세요','한 번 로그인하면 계정에 연결된 업무 앱을 이용할 수 있습니다.');
  }catch{
   fields.disabled=false;
   $('auth-state').textContent='로그인';
@@ -346,13 +421,13 @@ export async function bootAuthentication(sdkFactory){
 if(document.querySelector('script[data-hub-start]'))bootAuthentication();
 
 function closeNotice(restore=true){const wasOpen=!$('notice-panel').hidden;$('notice-panel').hidden=true;$('notice-trigger').setAttribute('aria-expanded','false');if(wasOpen&&restore)$('notice-trigger').focus();}
-$('notice-trigger').onclick=()=>{const open=$('notice-panel').hidden;closeHelp(false);closeActivity(false);$('notice-panel').hidden=!open;$('notice-trigger').setAttribute('aria-expanded',String(open));if(open&&actor)noticeFeed.refresh();};
+$('notice-trigger').onclick=()=>{const open=$('notice-panel').hidden;closeHelp(false);closeActivity(false);$('notice-panel').hidden=!open;$('notice-trigger').setAttribute('aria-expanded',String(open));if(open){$('notice-close').focus({preventScroll:true});if(actor)noticeFeed.refresh();}};
 $('notice-close').onclick=()=>closeNotice();
 $('notice-refresh').onclick=()=>noticeFeed.refresh();
 $('notice-lms').onclick=()=>{closeNotice(false);selectApp('lms');};
-document.addEventListener('pointerdown',e=>{if(!$('notice-panel').contains(e.target)&&!$('notice-trigger').contains(e.target))closeNotice(false);});
 $('notice-prev').onclick=()=>noticeFeed.previous();$('notice-next').onclick=()=>noticeFeed.next();$('notice-pause').onclick=()=>noticeFeed.togglePaused();
 const noticeFeed=createNoticeFeed({shouldPause:()=>document.hidden||!$('notice-panel').hidden||$('notice-trigger').matches(':hover,:focus-within'),getToken:()=>hubAuth.getIdToken(),url:window.SEDU_HUB_CONFIG?.noticeUrl,onChange(state){
+ if($('notice-content').textContent!==state.content)$('notice-content').scrollTop=0;
  $('notice-summary').textContent=state.summary;$('notice-count').textContent=state.count>1?`${state.index+1}/${state.count}`:'';$('notice-controls').hidden=!(state.count>1);$('notice-position').textContent=state.count>1?`${state.index+1} / ${state.count}`:'';$('notice-pause').textContent=state.paused?'자동 전환 재개':'자동 전환 멈춤';$('notice-pause').setAttribute('aria-pressed',String(!!state.paused));$('notice-content').textContent=state.content;$('notice-meta').textContent=state.meta||'';$('notice-status').textContent=state.status||'';$('notice-refresh').hidden=!actor;$('notice-refresh').disabled=state.loading||false;$('notice-lms').hidden=!actor?.apps.includes('lms');
 }});
 
@@ -369,6 +444,29 @@ function warmApp(id){const entry=actor?.appEntries[id];if(!entry)return;const or
 
 const workerPositions=['대표','원장','부원장','센터장','실장','과장','대리','주임','사원'];
 let workerBusy=false,workerRequired=false,teacherMode=false;
+function filterWorkers(){
+ const query=$('worker-query').value.trim().toLocaleLowerCase('ko');
+ const roster=$('worker-roster');
+ let count=0;
+ for(const group of roster.querySelectorAll('.worker-group')){
+  let matches=0;
+  for(const card of group.querySelectorAll('.worker-card')){
+   card.hidden=!card.dataset.filter.includes(query);
+   if(!card.hidden)matches++;
+  }
+  group.hidden=matches===0;
+  group.querySelector('h3 span').textContent=matches+'명';
+  count+=matches;
+ }
+ roster.scrollTop=0;
+ $('worker-result').textContent=count?'':query?'일치하는 계정이 없습니다. 이름이나 직급을 확인해 주세요.':'선택할 수 있는 활성 계정이 없습니다.';
+}
+$('worker-query').oninput=filterWorkers;
+$('worker-dialog').addEventListener('close',()=>{
+ $('worker-query').value='';
+ $('worker-roster').replaceChildren();
+ $('worker-result').textContent='';
+});
 function renderWorkers(workers){
  const roster=$('worker-roster');roster.replaceChildren();
  const groups=new Map();for(const person of (teacherMode?workers:visibleWorkers(workers))){const key=person.position||'직급 미지정';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(person);}
@@ -378,29 +476,47 @@ function renderWorkers(workers){
   const title=document.createElement('h3');title.textContent=position;const count=document.createElement('span');count.textContent=people.length+'명';title.append(count);section.append(title);
   const grid=document.createElement('div');grid.className='worker-grid';
   for(const person of people.sort((a,b)=>a.name.localeCompare(b.name,'ko'))){
-   const button=document.createElement('button');button.type='button';button.className='worker-card';if(person.uid===actor?.uid){button.classList.add('is-current');button.setAttribute('aria-current','true');}button.setAttribute('aria-label',person.name+' · '+position+(position==='공용 계정'?'으로 시작':' 계정으로 시작'));
+   const button=document.createElement('button');button.type='button';button.className='worker-card';if(person.uid===actor?.uid){button.classList.add('is-current');button.setAttribute('aria-current','true');}button.dataset.filter=(person.name+' '+position).toLocaleLowerCase('ko');
+   button.setAttribute('aria-description',position+' 계정');
    const badge=document.createElement('span');badge.className='worker-badge';badge.dataset.rank=String(Math.min(rank(position),8)%3);badge.setAttribute('aria-hidden','true');
    badge.innerHTML='<svg viewBox="0 0 40 40" fill="none"><path d="M9 13l6 5 5-9 5 9 6-5-3 16H12L9 13Z" fill="currentColor" opacity=".2"/><path d="M9 13l6 5 5-9 5 9 6-5-3 16H12L9 13ZM14 33h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-   if(position==='공용 계정')badge.innerHTML=icon('users');
+   const badgeIcon={'공용 계정':'users',강사:'book',팀장:'shield',부원장:'shield',과장:'briefcase',대리:'briefcase',주임:'users',사원:'users'}[position];
+   if(badgeIcon)badge.innerHTML=icon(badgeIcon);
    if(person.iconUrl&&position!=='공용 계정'){const img=document.createElement('img');img.src=person.iconUrl;img.alt='';img.referrerPolicy='no-referrer';img.onload=()=>badge.replaceChildren(img);}
    const name=document.createElement('strong');name.textContent=person.name;
    const hint=document.createElement('span');hint.className='worker-card-hint';hint.textContent=person.uid===actor?.uid?'현재 이용 중':position==='공용 계정'?'공용으로 시작':'선택하여 시작';
-   button.append(badge,name,hint);button.onclick=()=>selectWorker(person,button);grid.append(button);
+   button.append(badge,name,hint);
+   button.onclick=()=>{
+    if(!teacherMode&&!workerRequired&&actor?.role==='staff'&&actor.uid===person.uid){
+     $('worker-dialog').close();return;
+    }
+    selectWorker(person,button);
+   };
+   grid.append(button);
   }section.append(grid);roster.append(section);
  }
+ $('worker-search').hidden=roster.querySelectorAll('.worker-card').length<=10;
+ if($('worker-search').hidden)$('worker-query').value='';
+ filterWorkers();
 }
 async function showWorkers(required=false,refresh=false,teachers=false){
- if(!required)clearInquiryDestination();
  if(workerBusy)return;workerBusy=true;workerRequired=required;teacherMode=teachers;
+ if(!refresh)$('worker-query').value='';
+ $('worker-query').disabled=true;
+ $('worker-search').hidden=true;
  $('worker-title').textContent=teachers?'강사 계정을 선택하세요':'근무자 계정을 선택하세요';
  $('worker-description').textContent=teachers?'선택한 강사의 실제 이름과 권한으로 연결됩니다. 테스트 중 업무 기록을 변경할 때 주의해 주세요.':'근무자 카드를 누르면 해당 이름과 권한으로 바로 시작합니다.';
  $('worker-cancel').disabled=true;$('worker-refresh').disabled=true;$('worker-cancel').textContent=required?'로그아웃':'취소';
- $('worker-result').textContent='근무자 목록을 불러오고 있습니다…';$('worker-roster').setAttribute('aria-busy','true');
+ $('worker-result').textContent=teachers?'강사 목록을 불러오고 있습니다…':'근무자 목록을 불러오고 있습니다…';$('worker-roster').setAttribute('aria-busy','true');
  $('worker-roster').innerHTML='<div class="worker-skeleton" aria-hidden="true">'+Array(6).fill('<span></span>').join('')+'</div>';
  if(!$('worker-dialog').open)$('worker-dialog').showModal();
- try{const {workers}=await (teacherMode?hubAuth.teachers(refresh):hubAuth.workers(refresh));renderWorkers(workers);$('worker-result').textContent=(teacherMode?workers:visibleWorkers(workers)).length?'':'선택할 수 있는 활성 계정이 없습니다.';}
+ try{const {workers}=await (teacherMode?hubAuth.teachers(refresh):hubAuth.workers(refresh));if($('worker-dialog').open)renderWorkers(workers);}
  catch(error){$('worker-roster').replaceChildren();$('worker-result').textContent=error.message;}
- finally{workerBusy=false;$('worker-cancel').disabled=false;$('worker-refresh').disabled=false;$('worker-roster').setAttribute('aria-busy','false');($('worker-roster').querySelector('button')||$('worker-refresh')).focus();}
+ finally{workerBusy=false;$('worker-cancel').disabled=false;$('worker-refresh').disabled=false;$('worker-roster').setAttribute('aria-busy','false');$('worker-query').disabled=false;
+  if($('worker-dialog').open){
+   const first=$('worker-roster').querySelector('button:not([hidden])')||$('worker-refresh');
+   ($('worker-search').hidden||mobile.matches?first:$('worker-query')).focus({preventScroll:true});
+  }}
 }
 $('choose-worker').onclick=()=>showWorkers(!actor);
 $('choose-teacher').onclick=()=>showWorkers(false,false,true);
@@ -408,20 +524,76 @@ $('worker-refresh').onclick=()=>showWorkers(workerRequired,true,teacherMode);
 $('worker-cancel').onclick=async()=>{if(workerBusy)return;$('worker-dialog').close();if(workerRequired)await logoutHub();};
 $('worker-dialog').addEventListener('cancel',e=>{e.preventDefault();if(!workerBusy)$('worker-cancel').click();});
 async function selectWorker(person,button){
- if(workerBusy)return;workerBusy=true;button.classList.add('is-connecting');button.querySelector('.worker-card-hint').textContent='연결하고 있습니다…';
+ if(workerBusy)return;
+ if(!workerRequired)clearInquiryDestination();
+ $('worker-query').disabled=true;
+ workerBusy=true;button.classList.add('is-connecting');button.querySelector('.worker-card-hint').textContent='연결하고 있습니다…';
  $('worker-dialog').querySelectorAll('button').forEach(b=>b.disabled=true);$('worker-result').textContent=person.name+' 계정으로 연결하고 있습니다…';
  try{
   noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
+  clearIntro();clearTimeout(tabStatusTimer);$('tab-status').textContent='';
   pruneClosedTabs();
   const results=await Promise.all([...connections.values(),...Array.from(popupConnections,x=>x.connection)].map(c=>c.logout().catch(()=>false)));
   connections.clear();if(results.every(Boolean))popupConnections.clear();else pruneClosedTabs();for(const frame of frames.values())frame.remove();frames.clear();connectionStates.clear();actor=null;drawNavigation();
   if(results.some(x=>!x))throw Error('일부 앱의 로그아웃을 확인하지 못했습니다. 별도로 열린 앱 탭을 닫은 뒤 다시 선택해 주세요.');
-  actor=await hubAuth.switchWorker(person.uid,teacherMode);$('choose-teacher').hidden=!actor.canSwitchTeacher;$('user-name').textContent=actor.name;$('change-password').hidden=true;
+  actor=await hubAuth.switchWorker(person.uid,teacherMode);$('choose-teacher').hidden=!actor.canSwitchTeacher;$('user-name').textContent=actor.name;$('user-name').title=actor.name;$('change-password').hidden=true;
    workerRequired=false;$('worker-dialog').close();noticeFeed.start();activityFeed.start();drawNavigation();resumeInquiryDestination();
  }catch(error){workerRequired=true;$('worker-cancel').textContent='로그아웃';$('worker-result').textContent=error.message;setGate('근무자 계정 선택이 필요합니다','계정 연결을 완료한 뒤 앱을 이용할 수 있습니다.');}
- finally{workerBusy=false;$('worker-dialog').querySelectorAll('button').forEach(b=>b.disabled=false);button.classList.remove('is-connecting');button.querySelector('.worker-card-hint').textContent=person.position==='공용 계정'?'공용으로 시작':'선택하여 시작';if($('worker-dialog').open)button.focus();}
+ finally{workerBusy=false;$('worker-query').disabled=false;$('worker-dialog').querySelectorAll('button').forEach(b=>b.disabled=false);button.classList.remove('is-connecting');button.querySelector('.worker-card-hint').textContent=person.position==='공용 계정'?'공용으로 시작':'선택하여 시작';if($('worker-dialog').open)button.focus();}
 }
 
+// The home illustration and quick links are built from the same permitted app list.
+const introLinks=new Map();
+function clearIntro(){
+ introLinks.clear();
+ $('intro-apps').replaceChildren();
+ $('intro-trails').replaceChildren();
+ $('intro-greeting').textContent='';
+}
+function addIntroRoute(app,index,total){
+ const svgNode=name=>document.createElementNS('http://www.w3.org/2000/svg',name);
+ const group=svgNode('g'),line=svgNode('path'),end=svgNode('circle');
+ const y=102+(index-(total-1)/2)*Math.min(51,168/Math.max(total-1,1));
+ const turn=Math.abs(y-102)*.34;
+ group.dataset.app=app.id;
+ group.style.setProperty('--route-delay',index*55+'ms');
+ line.setAttribute('d',`M181 102H${282-turn}C${344-turn} 102 ${310+turn} ${y} ${380+turn} ${y}H445`);
+ line.setAttribute('pathLength','1');
+ end.setAttribute('cx','445');end.setAttribute('cy',String(y));end.setAttribute('r','4');
+ group.append(line,end);
+ $('intro-trails').append(group);
+ return group;
+}
+function updateIntroConnection(id){
+ const link=introLinks.get(id);
+ if(!link)return;
+ const status=connectionStates.get(id)?.state;
+ const label=opensExternally(id)?'새 탭':status==='ready'?'열림':status==='pending'?'연결 중':status==='error'?'연결 오류':'';
+ link.state.hidden=!label;
+ link.state.textContent=label;
+ link.state.classList.toggle('is-open',status==='ready');
+}
+function addIntroLink(section,app,total){
+ const route=addIntroRoute(app,introLinks.size,total);
+ const button=document.createElement('button');
+ button.type='button';button.className='intro-app';button.dataset.app=app.id;
+ const name=document.createElement('strong'),detail=document.createElement('span'),state=document.createElement('span');
+ name.textContent=app.name;
+ detail.className='intro-description';detail.textContent=app.description;
+ state.className='intro-state';
+ button.innerHTML=icon(app.icon);
+ button.append(name,detail,state);
+ button.insertAdjacentHTML('beforeend',icon(opensExternally(app.id)?'newTab':'forward'));
+ button.lastElementChild.classList.add('intro-arrow');
+ const highlight=()=>{route.classList.add('is-active');warmApp(app.id);};
+ const leave=()=>route.classList.remove('is-active');
+ button.onpointerenter=highlight;button.onpointerleave=leave;
+ button.onfocus=highlight;button.onblur=leave;
+ button.onclick=()=>{selectApp(app.id);$('current-app').focus({preventScroll:true});};
+ section.append(button);
+ introLinks.set(app.id,{state});
+ updateIntroConnection(app.id);
+}
 function showIntro(){
  if(!actor)return;
  selected='';clearInquiryDestination();
@@ -431,17 +603,29 @@ function showIntro(){
  $('reload').hidden=true;$('external').hidden=true;$('current-app').textContent='시작 화면';$('current-app').removeAttribute('title');document.title='에스에듀 허브';
  $('app-description').textContent='필요한 업무 앱을 선택해 시작하세요.';$('connection-state').textContent='';
  $('navigation').querySelector('[aria-current]')?.removeAttribute('aria-current');
+ clearIntro();
+ const groups=introGroups(apps,actor);
+ const total=groups.reduce((count,group)=>count+group.apps.length,0);
  $('intro-greeting').textContent=actor.name+(actor.name.endsWith('님')?'':'님')+', 반갑습니다.';
- const available=availableApps(apps,actor);$('intro-app-count').textContent=available.length+'개의 연결';$('intro-apps').replaceChildren();
- $('intro-menu-title').textContent=actor.role==='teacher'?'선생님의 수업 작업공간':'실무자의 업무 작업공간';
- for(const group of introGroups(apps,actor)){const section=document.createElement('section');section.className='intro-app-group';const heading=document.createElement('h4');heading.textContent=group.label;section.append(heading);
- for(const app of group.apps){const button=document.createElement('button');button.type='button';button.className='intro-app';button.innerHTML=icon(app.icon)+`<span>${app.name}</span><span class="intro-arrow" aria-hidden="true">↗</span>`;
- const explain=()=>{$('intro-detail-title').textContent=app.name;$('intro-detail-text').textContent=app.description;warmApp(app.id);};button.onpointerenter=explain;button.onfocus=explain;button.onclick=()=>selectApp(app.id);section.append(button);}$('intro-apps').append(section);}
- $('intro-detail-title').textContent=available.length?'원하는 앱을 선택하세요':'사용할 수 있는 앱이 없습니다';$('intro-detail-text').textContent=available.length?'왼쪽 메뉴 또는 이곳에서 앱을 선택하세요. 연결된 앱으로 돌아가면 열어 둔 화면을 이어서 이용합니다.':'관리자에게 앱 사용 권한을 확인해 주세요.';
- replayIntro();$('current-app').focus();
+ $('intro-app-count').textContent='앱 '+total+'개';
+ $('intro-empty').hidden=total>0;
+ $('intro-menu-title').textContent=actor.role==='teacher'?'선생님의 수업 공간':'실무자의 업무 공간';
+ for(const group of groups){
+  const section=document.createElement('section');section.className='intro-app-group';
+  const heading=document.createElement('h4');heading.textContent=group.label;section.append(heading);
+  for(const app of group.apps)addIntroLink(section,app,total);
+  $('intro-apps').append(section);
+ }
+ $('hub-intro').scrollTop=0;
+ $('current-app').focus({preventScroll:true});
 }
-function replayIntro(){const el=$('hub-intro');el.classList.remove('intro-arriving');void el.offsetWidth;el.classList.add('intro-arriving');}
-$('intro-replay').onclick=replayIntro;
+$('intro-replay').onclick=()=>{
+ const art=document.querySelector('.intro-emblem');
+ for(const animation of art.getAnimations({subtree:true})){
+  animation.currentTime=0;
+  animation.play();
+ }
+};
 $('home-button').onclick=()=>{if(actor)showIntro();else $('login-id').focus();};
 
 // Each source is a read-only, identity-scoped endpoint; no app data is scraped from iframes.
@@ -453,7 +637,16 @@ const activitySources=window.SEDU_HUB_CONFIG?.activitySources||[
  {appId:'teacher-portal',label:'강사 포털',url:'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/teacherPortalNotifications',staffSessionUrl:'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/teacherPortalBootstrap'}
 ];
 let permissionBusy=false;
-let activityView={items:[],sources:[],loading:false},activityFilter='all';
+let activityView={items:[],sources:[],loading:false},activityFilter='all',chooseInitialFilter=false;
+const filterButtons=Array.from(document.querySelectorAll('[data-activity-filter]'));
+function setActivityFilter(filter){
+ activityFilter=filter;
+ for(const button of filterButtons){
+  button.setAttribute('aria-pressed',String(button.dataset.activityFilter===filter));
+ }
+ $('activity-body').scrollTop=0;
+ $('activity-message').textContent='';
+}
 const activityFeed=createActivityFeed({getActor:()=>actor,getToken:force=>hubAuth.getIdToken(force),sources:activitySources,inbox:createInboxClient((window.SEDU_HUB_CONFIG?.brokerUrl||'')+'/inbox'),onChange:state=>{activityView=state;renderActivity();}});
 const activityDateFormat = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
 function closeActivity(focus=true){
@@ -464,16 +657,33 @@ function closeActivity(focus=true){
  $('activity-list').replaceChildren();
  $('activity-sources').replaceChildren();
  $('activity-message').textContent='';
+ $('activity-owner').textContent='';
+ $('activity-connections').open=false;
  if(focus)$('activity-trigger').focus();
 }
 function renderActivity(){
  const {items,sources,loading}=activityView,unread=items.filter(i=>!i.read).length;
  $('activity-badge').textContent=unread>99?'99+':String(unread);$('activity-badge').hidden=!unread;
  $('activity-trigger').setAttribute('aria-label','내 업무 알림'+(unread?', 읽지 않은 알림 '+unread+'건':''));
+ const hours=items.filter(i=>i.kind==='hours-issue');
+ $('hours-count').hidden=!hours.length;
+ $('hours-count').textContent=hours.length?String(hours.length):'';
  if($('activity-panel').hidden)return;
  $('activity-owner').textContent=actor?actor.name+' 계정의 요청과 활동':'';
  const incomplete=sources.some(s=>s.state==='error'||s.state==='partial');
- $('activity-list').replaceChildren();
+ // Reports are deliberately separate. Don't open an empty general list when only reports need attention.
+ if(chooseInitialFilter&&(!loading||items.length)){
+  const onlyReports=hours.length&&items.every(item=>item.kind==='hours-issue'||(unread>0&&item.read));
+  setActivityFilter(onlyReports?'hours':'all');
+  chooseInitialFilter=false;
+ }
+ const list=$('activity-list'),scroll=$('activity-body').scrollTop;
+ const expanded=new Set(Array.from(list.querySelectorAll('details[open]'),el=>el.closest('.activity-row').dataset.key));
+ const focused=list.contains(document.activeElement)?document.activeElement:null;
+ const focusKey=focused?.closest('.activity-row')?.dataset.key;
+ const focusIndex=focused?Array.from(focused.closest('.activity-row').querySelectorAll('button,summary')).indexOf(focused):-1;
+ const rows=document.createDocumentFragment();
+ let focusTarget;
  const historical=['archive','timeline'].includes(activityFilter);
  const visible=activityFilter==='timeline'?(activityView.history||[]):activityFilter==='archive'?(activityView.archived||[]):items.filter(i=>activityFilter==='hours'?i.kind==='hours-issue':i.kind!=='hours-issue'&&(activityFilter==='all'||(activityFilter==='request'?i.request:!i.request)));
  $('activity-status').textContent=loading?'앱별 알림을 확인하고 있습니다…':incomplete?'일부 알림을 확인하지 못했습니다. 앱별 연결 상태를 확인해 주세요.':visible.length?'알림 '+visible.length+'건':'표시할 알림이 없습니다.';
@@ -483,22 +693,23 @@ function renderActivity(){
   const meta=document.createElement('span');meta.className='activity-item-meta';meta.textContent=activityKinds[item.kind].label+' · '+activityDateFormat.format(new Date(item.createdAt));
   const title=document.createElement('strong');title.textContent=item.title;
   const summary=document.createElement('span');summary.className='activity-item-summary';summary.textContent=item.summary;
-  const action=document.createElement('span');action.className='activity-item-action';action.textContent=(apps.find(a=>a.id===item.appId)?.name||'앱')+'에서 확인 →';
+  const action=document.createElement('span');action.className='activity-item-action';action.textContent=(apps.find(a=>a.id===item.appId)?.name||'앱')+'에서 확인';action.insertAdjacentHTML('beforeend',icon('forward'));
   button.append(meta,title,summary,action);button.onclick=()=>{activityFeed.markRead(item.id);closeActivity(false);selectApp(item.appId);$('current-app').focus();};
   const row=document.createElement('div');row.className='activity-row';
+  row.dataset.key=item.key||item.id+'@'+item.createdAt;
   if(historical){
    button.replaceChildren(summary,action);
-   const details=document.createElement('details');details.className='activity-history-entry';
+   const details=document.createElement('details');details.className='activity-history-entry';details.open=expanded.has(row.dataset.key);
    const heading=document.createElement('summary'),label=document.createElement('strong'),caption=document.createElement('span');label.textContent=item.title;caption.textContent=meta.textContent+' · '+({archived:'보관됨',deleted:'삭제됨',active:'수신됨'}[item.state]||'수신됨');
    const arrow=document.createElement('span');arrow.className='history-chevron';arrow.setAttribute('aria-hidden','true');arrow.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>';
    heading.append(label,caption,arrow);details.append(heading,button);row.append(details);
   }else row.append(button);
   const tools=document.createElement('div');tools.className='activity-item-tools';
   for(const [state,label,path] of item.state==='deleted'?[['active','목록으로 복원','M4 10h11a5 5 0 0 1 0 10M4 10l5-5M4 10l5 5']]:item.state==='archived'?[['active','목록으로 복원','M4 10h11a5 5 0 0 1 0 10M4 10l5-5M4 10l5 5'],['deleted','목록에서 삭제','M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7']]:[['archived','보관','M4 4h16v4H4zM6 8v12h12V8M10 12h4'],['deleted','목록에서 삭제','M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7']]){
-   const tool=document.createElement('button');tool.type='button';tool.className='icon-button';tool.title=label;tool.setAttribute('aria-label',item.title+' '+label);tool.disabled=!item.key;tool.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="'+path+'"/></svg>';
+   const tool=document.createElement('button');tool.type='button';tool.className='icon-button';tool.dataset.action=state;tool.title=label;tool.setAttribute('aria-label',item.title+' '+label);tool.disabled=!item.key;tool.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="'+path+'"/></svg>';
    tool.onclick=async()=>{const selected=actor;tools.querySelectorAll('button').forEach(b=>b.disabled=true);$('activity-message').textContent='';try{await activityFeed.setState(item,state);if(actor===selected){$('activity-message').textContent=label+'했습니다.';document.querySelector('[data-activity-filter="'+activityFilter+'"]').focus();}}catch(error){if(actor===selected){$('activity-message').textContent=error.message;tools.querySelectorAll('button').forEach(b=>b.disabled=false);}}};tools.append(tool);
   }row.append(tools);
-  if(!historical&&item.kind==='permission-request'&&item.actionId&&actor?.role==='staff'){
+  if(!historical&&item.kind==='permission-request'&&!item.resolved&&item.actionId&&actor?.role==='staff'){
    const controls=document.createElement('div');controls.className='activity-decisions';
    const result=document.createElement('p');result.className='activity-decision-result';result.setAttribute('role','status');
    for(const [status,label] of [['APPROVED','승인'],['REJECTED','거절']]){const choice=document.createElement('button');choice.type='button';choice.className='button';choice.textContent=label;choice.disabled=permissionBusy;choice.setAttribute('aria-label',item.title+' '+label);choice.onclick=async()=>{
@@ -508,19 +719,56 @@ function renderActivity(){
     finally{permissionBusy=false;if(actor===selected)$('activity-list').querySelectorAll('.activity-decisions button').forEach(b=>b.disabled=false);}
    };controls.append(choice);}row.append(controls,result);
   }
-  $('activity-list').append(row);
+  if(focusKey===row.dataset.key)focusTarget=row.querySelectorAll('button,summary')[focusIndex];
+  rows.append(row);
  }
- if(!visible.length&&!loading){const empty=document.createElement('p');empty.className='activity-empty';empty.textContent=incomplete?'표시할 알림이 아직 없습니다. 연결이 완료되면 이곳에 모입니다.':activityFilter==='all'?'다음 업무 소식이 도착하면 알려드릴게요.':'이 분류에 표시할 알림이 없습니다.';$('activity-list').append(empty);}
+ if(!visible.length&&!loading){
+  const empty=document.createElement('p');empty.className='activity-empty';
+  empty.textContent=incomplete?'새로고침하면 연결 상태를 다시 확인합니다.':
+   activityFilter==='all'&&hours.length?'시수 오류 제보 '+hours.length+'건은 시수 오류 탭에서 확인하세요.':
+   ({all:'새 업무 소식이 도착하면 여기에 표시됩니다.',request:'지금 확인할 요청이 없습니다.',history:'새 활동이 생기면 여기에 표시됩니다.',hours:'접수된 시수 오류 제보가 없습니다.',archive:'알림에서 보관 아이콘을 누르면 여기에 모입니다.',timeline:'받은 알림은 삭제해도 여기에 남습니다.'})[activityFilter];
+  rows.append(empty);
+ }
+ list.replaceChildren(rows);
+ $('activity-body').scrollTop=scroll;
+ focusTarget?.focus({preventScroll:true});
  $('activity-sources').replaceChildren();for(const source of sources){const li=document.createElement('li');li.textContent=source.label+' · '+({ready:'연결됨',loading:'확인 중',error:'연결 확인 필요',partial:'일부 이력 연동 대기'}[source.state])+(source.pending?.length?' ('+source.pending.join(', ')+')':'');$('activity-sources').append(li);}
  $('activity-refresh').disabled=loading;$('activity-read').disabled=!unread;
 }
 $('activity-trigger').onclick=()=>{if(!$('activity-panel').hidden){closeActivity();return;}
  closeHelp(false);closeNotice(false);
+ setActivityFilter('all');
+ chooseInitialFilter=true;
  $('activity-panel').hidden=false;
+ $('activity-panel').scrollTop=0;
  $('activity-trigger').setAttribute('aria-expanded','true');
  renderActivity();
  $('activity-close').focus();};
 $('activity-more').onclick=async()=>{$('activity-more').disabled=true;try{await activityFeed.loadMore();}catch(error){$('activity-message').textContent=error.message;}finally{$('activity-more').disabled=false;}};
 $('activity-close').onclick=()=>closeActivity();$('activity-refresh').onclick=()=>activityFeed.refresh();$('activity-read').onclick=()=>activityFeed.markAllRead();
-for(const button of document.querySelectorAll('[data-activity-filter]'))button.onclick=()=>{activityFilter=button.dataset.activityFilter;$('activity-message').textContent='';document.querySelectorAll('[data-activity-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));renderActivity();};
-document.addEventListener('pointerdown',e=>{if(!$('activity-panel').contains(e.target)&&!$('activity-trigger').contains(e.target))closeActivity(false);});
+for(const button of filterButtons)button.onclick=()=>{
+ chooseInitialFilter=false;
+ setActivityFilter(button.dataset.activityFilter);
+ renderActivity();
+};
+
+// Keep the non-modal panels out of the way when the next target is an app frame.
+const toolPanels=[
+ [$('activity-panel'),$('activity-trigger'),closeActivity],
+ [$('notice-panel'),$('notice-trigger'),closeNotice],
+ [$('help-panel'),$('help'),closeHelp],
+];
+function dismissOutside({target}){
+ for(const [panel,trigger,close] of toolPanels){
+  if(!panel.hidden&&!panel.contains(target)&&!trigger.contains(target))close(false);
+ }
+}
+document.addEventListener('pointerdown',dismissOutside);
+document.addEventListener('focusin',dismissOutside);
+window.addEventListener('blur',()=>{
+ // A pointer press in another document never bubbles into this one.
+ if(toolPanels.every(([panel])=>panel.hidden))return;
+ setTimeout(()=>{
+  if(document.activeElement?.tagName==='IFRAME')dismissOutside({target:document.activeElement});
+ },0);
+});

@@ -6,7 +6,10 @@ const root = process.cwd() + '/workspace';
 const base = 'http://127.0.0.1:4291';
 const ids = ['timetable','teacher-portal','lms','desk','fees','synchro','intranet'];
 const appEntries = Object.fromEntries(ids.map(id=>[id,{url:base+'/child/'+id}]));
-const session = {uid:'fixture',name:'테스트',role:'staff',apps:ids,appEntries};
+const session = {uid:'fixture',name:'테스트',role:'staff',apps:ids,appEntries,
+ canSwitchWorker:true,selectedAccount:true,canSwitchTeacher:true};
+const report = {id:'issue',appId:'teacher-portal',kind:'hours-issue',request:true,restored:true,
+ key:'report',state:'active',title:'시수 확인',summary:'테스트 알림',createdAt:new Date().toISOString()};
 const html = fs.readFileSync(root+'/index.html','utf8')
   .replace(/<link rel="(?:modulepreload|preconnect)" href="https:[^>]+>/g,'')
   .replace(/<script type="module" data-hub-start[^>]*><\/script>/,
@@ -34,7 +37,17 @@ async function run(){
    if(pathname==='/session')return route.fulfill({json:session});
    if(pathname==='/ticket'){tickets++;return route.fulfill({json:{code:'t'.repeat(43)}});}
    if(pathname==='/exchange')return route.fulfill({json:{uid:'fixture',customToken:'test-only'}});
-   if(pathname==='/notice'||pathname==='/inbox')return route.fulfill({json:{fields:{},active:[],states:[],history:[]}});
+   if(pathname==='/workers')return route.fulfill({json:{workers:[
+    {uid:'fixture',name:'테스트',position:'실장'}, {uid:'dev',name:'codex',position:'사원'}
+   ]}});
+   if(pathname==='/teachers')return route.fulfill({json:{workers:Array.from({length:12},(_,i)=>({
+    uid:'teacher'+i,name:'강사 '+i,position:i===11?'팀장':'강사'
+   }))}});
+   if(pathname==='/notice')return route.fulfill({json:{fields:{}}});
+   if(pathname==='/inbox'){
+    const reports=session.role==='staff'?[report]:[];
+    return route.fulfill({json:{active:reports,states:[],history:reports}});
+   }
    if(/^\/(?:assets\/[\w.-]+|auth\/[\w.-]+\.mjs|app\.js|styles\.css)$/.test(pathname))
     return route.fulfill({path:root+pathname,contentType:/\.m?js$/.test(pathname)?'text/javascript':undefined});
    return route.abort();
@@ -44,12 +57,37 @@ async function run(){
   await page.goto(base,{waitUntil:'domcontentloaded'});
   const nav=page.locator('#navigation'),tip=page.locator('#tooltip');
   const first=nav.locator('.nav-item').first(),info=nav.locator('.nav-info').first();
+  // Keep a laptop's whole launch list visible. Its artwork follows the actual allowed apps.
+  await page.locator('#hub-intro').waitFor();
+  assert.equal(await page.locator('#intro-trails g').count(),7);
+  assert.equal(await page.locator('#intro-replay').isVisible(),false); // reduced motion
+  await page.locator('#activity-badge').waitFor();
+  await page.locator('#activity-trigger').click();
+  assert.equal(await page.locator('[data-activity-filter=hours]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#activity-list .activity-row').count(),1);
+  await page.locator('[data-activity-filter=timeline]').click();
+  await page.locator('.activity-history-entry summary').click();
+  await page.locator('#activity-refresh').click();
+  await page.locator('#activity-refresh:enabled').waitFor();
+  assert.equal(await page.locator('.activity-history-entry[open]').count(),1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator(':focus').getAttribute('id'),'activity-trigger');
   await first.hover();
   await tip.waitFor();
   assert.match(await tip.innerText(),/라이브 시간표/);
   assert.equal(await info.isVisible(),false);
   await page.locator('#expand').click();
   await info.waitFor();
+  await page.setViewportSize({width:1280,height:720});
+  assert.ok(await page.locator('#hub-intro').evaluate(e=>e.scrollHeight<=e.clientHeight));
+  await page.locator('#choose-teacher').click();
+  const search=page.locator('#worker-query');
+  await search.fill('팀장');
+  assert.equal(await page.locator('.worker-card:visible').count(),1);
+  await search.fill('검색결과없음');
+  assert.equal(await page.locator('.worker-card:visible').count(),0);
+  assert.match(await page.locator('#worker-result').innerText(),/일치하는 계정/);
+  await page.locator('#worker-cancel').click();
   assert.equal(await nav.locator('.nav-row').count(),7);
   assert.equal(await nav.locator('small').count(),0);
   for(const row of await nav.locator('.nav-row').all()){
@@ -88,6 +126,15 @@ async function run(){
   assert.equal(await nav.locator('[aria-current]').getAttribute('data-app'),'fees');
   await page.locator('#home-button').click();
   assert.equal(await page.locator('iframe:not([inert])').count(),0);
+  assert.equal(await page.locator('#intro-apps .intro-state.is-open').count(),2);
+  await page.locator('#choose-worker').click();
+  await page.locator('.worker-card.is-current').waitFor();
+  assert.equal(await page.locator('.worker-card').count(),1);
+  await page.locator('.worker-card.is-current').click();
+  assert.equal(await page.locator('iframe').count(),2);
+  await page.setViewportSize({width:390,height:844});
+  const lastLink=page.locator('#intro-apps .intro-app').last();
+  assert.ok(await lastLink.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
   await page.setViewportSize({width:375,height:560});
   await page.locator('#open-menu').tap();
   for(const button of [info,nav.locator('.nav-info').last()]){
@@ -102,16 +149,28 @@ async function run(){
   }
   assert.equal(tickets,3);
   await page.locator('#close-menu').tap();
+  await page.locator('#intro-apps [data-app=intranet]').click();
+  await page.locator('#external-cta').waitFor();
+  assert.equal(tickets,3);
+  const [externalTab]=await Promise.all([page.waitForEvent('popup'),page.locator('#external-cta').click()]);
+  await externalTab.getByText('connected').waitFor();
+  await externalTab.close();
+  assert.equal(tickets,4);
   await page.locator('#logout').click();
   await page.getByText('로그아웃되었습니다',{exact:true}).waitFor({timeout:2200});
   assert.equal(await nav.locator('.nav-item').count(),0);
   assert.equal(await page.locator('iframe').count(),0);
-  session.role='teacher';
+  assert.equal(await page.locator('#intro-apps .intro-app').count(),0);
+  await page.locator('#gate-login').click();
+  assert.equal(await page.locator(':focus').getAttribute('id'),'login-id');
+  session.role='teacher';session.canSwitchTeacher=false;session.canSwitchWorker=false;
   await page.goto(base);
   await page.locator('#open-menu').tap();
   await first.waitFor();
   assert.deepEqual(await nav.locator('.nav-item').evaluateAll(rows=>rows.map(row=>row.dataset.app)),ids.slice(0,3));
+  assert.equal(await page.locator('#intro-trails g').count(),3);
   assert.deepEqual(errors,[]);
+  console.log('PASS responsive home, matching app routes, account search, current worker, reports-only inbox, history, external launch, login focus');
   console.log('PASS 7 inline menus, hover, focus, touch, Escape, popup isolation, warm return, inert home, closed popup logout, teacher menu');
  }finally{await browser.close();}
 }
