@@ -13,6 +13,12 @@ const shortDate=s=>Number(s.slice(5,7))+'/'+dayNumber(s);
 const weekday=s=>dayNames[new Date(s).getUTCDay()];
 const dayKey=(month,n)=>month+'-'+String(n).padStart(2,'0');
 
+// Keep same-day entries in school/grade order. The past follows upcoming events.
+export function agendaOrder(events,today){
+ const past=events.filter(r=>r.until<today);
+ return events.filter(r=>r.until>=today).concat(past.sort((a,b)=>b.until.localeCompare(a.until)));
+}
+
 export function noticeParts(content){
  const text=String(content||'').replace(/\r\n?/g,'\n').trim();
  // Respect an explicit heading. Otherwise use a complete opening line or sentence.
@@ -80,12 +86,11 @@ export function createDashboard({getActor,getToken,openInbox,refreshNotices}){
   const scoped=events.filter(row=>!school||row.school===school);
   renderCalendar(scoped);
   const single=!!focusDay;
-  const rows=single?scoped.filter(r=>r.date<=focusDay&&r.until>=focusDay):scoped;
+  const rows=single?scoped.filter(r=>r.date<=focusDay&&r.until>=focusDay):agendaOrder(scoped,today);
   $('show-month').hidden=!single;
   $('agenda-caption').textContent=(single?shortDate(focusDay)+' 일정':'이달의 일정')+' '+rows.length+'건';
   const list=$('agenda-list');
-  let target;
-  const nodes=rows.map(r=>{
+  function toEntry(r){
    const entry=el('li');
    const when=el('time',shortDate(r.date)+(r.until===r.date?' ('+weekday(r.date)+')':' – '+shortDate(r.until)));
    when.dateTime=r.date;
@@ -94,14 +99,35 @@ export function createDashboard({getActor,getToken,openInbox,refreshNotices}){
    info.append(el('strong',who),el('span',r.title));
    entry.append(when,info);
    if(r.date<=today&&r.until>=today)entry.className='ongoing';
-   if(!target&&r.until>=today)target=entry;
    return entry;
-  });
+  }
   if(!calendarReady){$('agenda-caption').textContent='';list.replaceChildren();return;}
-  if(!rows.length)nodes.push(el('li',single?'이날은 등록된 일정이 없습니다.':'이번 달에 등록된 일정이 없습니다.','board-empty'));
-  list.replaceChildren(...nodes);
-  // Scroll only this list, never the containing workspace or a running app.
-  list.scrollTop=target&&!single?target.offsetTop:0;
+  list.replaceChildren();list.scrollTop=0;
+  if(!rows.length){
+   list.append(el('li',single?'이날은 등록된 일정이 없습니다.':'이번 달에 등록된 일정이 없습니다.','board-empty'));
+   return;
+  }
+  // A busy exam month can contain hundreds of items. Only build visible batches.
+  let shown=0;
+  const tail=el('li',null,'agenda-tail'),more=el('button');
+  tail.append(more);
+  function appendBatch(){
+   const next=rows.slice(shown,shown+20).map(toEntry);
+   tail.remove();
+   list.append(...next);
+   shown+=next.length;
+   if(shown<rows.length){
+    more.textContent='일정 더 보기 ('+shown+' / '+rows.length+')';
+    list.append(tail);
+   }
+   if(shown>next.length){
+    next[0].tabIndex=-1;
+    next[0].focus({preventScroll:true});
+    list.scrollTop=next[0].offsetTop;
+   }
+  }
+  more.onclick=appendBatch;
+  appendBatch();
  }
  function paint({reset,month:period,rows,loading,error}){
   if(reset){

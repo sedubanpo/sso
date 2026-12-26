@@ -31,6 +31,15 @@ async function run(){
   context.on('weberror',e=>errors.push(e.error().message));
   await context.route('**/*',async route=>{
    const {origin,pathname}=new URL(route.request().url());
+   if(origin==='https://firestore.googleapis.com'&&pathname.endsWith(':runQuery')){
+    const field=route.request().postDataJSON().structuredQuery.where.compositeFilter.filters[0].fieldFilter;
+    if(field.fieldPath==='endDate')return route.fulfill({json:[{readTime:'test'}]});
+    const eventDay=field.value.stringValue;
+    const rows=Array.from({length:35},(_,i)=>({document:{fields:{
+     school:{stringValue:i<4?'가교':'나교'},date:{stringValue:eventDay},title:{stringValue:'수업 '+i}
+    }}}));
+    return route.fulfill({json:rows});
+   }
    if(origin!==base)return route.abort();
    const serve=(contentType,body)=>route.fulfill({contentType,body});
    if(pathname==='/')return serve('text/html; charset=utf-8',html);
@@ -76,6 +85,18 @@ async function run(){
   await page.locator('#hub-intro').waitFor();
   assert.equal(await page.locator('#intro-trails g').count(),7);
   assert.equal(await page.locator('#intro-replay').isVisible(),false); // reduced motion
+  const agenda=page.locator('#agenda-list');
+  await agenda.locator('.agenda-tail button').waitFor();
+  assert.equal(await agenda.locator('time').count(),20);
+  await agenda.locator('.agenda-tail button').click();
+  assert.equal(await agenda.locator('time').count(),35);
+  assert.equal(await agenda.locator('.agenda-tail button').count(),0);
+  await page.locator('#school-filter').selectOption('가교');
+  assert.equal(await agenda.locator('time').count(),4);
+  await page.locator('#month-grid button[data-date$="-02"]').click();
+  assert.equal(await agenda.locator('time').count(),0);
+  await page.locator('#month-today').click();
+  assert.equal(await agenda.locator('time').count(),20);
   await page.locator('#activity-badge').waitFor();
   await page.locator('#activity-trigger').click();
   assert.equal(await page.locator('[data-activity-filter=hours]').getAttribute('aria-pressed'),'true');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeEvents, createSchoolFeed, shiftMonth, seoulDay, loadMonth} from '../workspace/auth/school-events.mjs';
-import {noticeParts} from '../workspace/auth/dashboard.mjs';
+import {noticeParts,agendaOrder} from '../workspace/auth/dashboard.mjs';
 import {readNotices} from '../workspace/auth/notices.mjs';
 
 const doc=data=>({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,{stringValue:v}]))});
@@ -61,4 +61,12 @@ test('only active S-LMS notices, explicit titles, plain paragraphs and full long
  assert.deepEqual(noticeParts('한 줄 공지입니다.'),{title:'한 줄 공지입니다.',body:''});
  const long='긴 공지 내용 '.repeat(30).trim();
  assert.equal(noticeParts(long).body,long);
+});
+
+test('agenda prioritizes ongoing and upcoming entries, then the latest past school day',()=>{
+ const days=['01','05','05','12','16','21'];
+ const rows=days.map((day,id)=>({id,date:'2026-12-'+day,until:'2026-12-'+(id===3?'22':day)}));
+ assert.deepEqual(agendaOrder(rows,'2026-12-14').map(r=>r.id),[3,4,5,1,2,0]);
+ assert.deepEqual(agendaOrder(rows,'2026-12-26').map(r=>r.id),[3,5,4,1,2,0]);
+ assert.deepEqual(rows.map(r=>r.id),[0,1,2,3,4,5]);
 });

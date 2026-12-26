@@ -235,7 +235,10 @@ iframe { width: 100%; height: 100%; display: block; border: 0; background: white
 .agenda { display: flex; flex-direction: column }
 .agenda-tools strong { color: var(--green); font-size: 13px }
 #agenda-list { padding: 0; margin: 0; position: relative; overflow: auto; max-height: calc(5 * var(--day-h) + 25px); list-style: none; scrollbar-gutter: stable }
-#agenda-list li:not(.board-empty) { font-size: 13px; display: grid; grid-template-columns: minmax(86px,29%) 1fr; gap: 10px; align-items: baseline; padding: 10px 0; line-height: 1.55 }
+#agenda-list li:not(.board-empty,.agenda-tail) { font-size: 13px; display: grid; grid-template-columns: minmax(86px,29%) 1fr; gap: 10px; align-items: baseline; padding: 10px 0; line-height: 1.55 }
+.agenda-tail button { width: 100%; min-height: 40px; color: var(--blue); font-size: 13px; font-weight: 600 }
+.agenda-tail button:hover { background: var(--blue-bg) }
+#agenda-list li:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px }
 #agenda-list li+li { border-top: 1px solid var(--line) }
 #agenda-list time { color: var(--muted); font-weight: 550; font-size: 12px }
 #agenda-list .ongoing time { color: var(--blue); font-weight: 700 }
@@ -313,7 +316,7 @@ iframe { width: 100%; height: 100%; display: block; border: 0; background: white
   .intro-app { min-height: 44px; padding-block: 4px }
   .intro-app-group h4,.intro-app-group+.intro-app-group h4 { margin-top: 12px }
   .event-layout { margin-top: 4px; --day-h: 28px }
-  #agenda-list li:not(.board-empty) { padding-block: 6px }
+  #agenda-list li:not(.board-empty,.agenda-tail) { padding-block: 6px }
   .bulletin>summary,.bulletin>div:first-child { padding-block: 10px; gap: 3px }
 }
 @container intro (max-width: 870px) {

@@ -3,7 +3,7 @@ import {installLeaveGuard} from './auth/leave-guard.mjs';
 import {createInquiryDestination} from './auth/inquiry-destination.mjs';
 import {openAppTab} from './auth/new-tab.mjs?v=20261212-menu';
 import {createNoticeFeed} from './auth/notices.mjs?v=20261226-board1';
-import {createDashboard,noticeText,noticeParts} from './auth/dashboard.mjs?v=20261226-board1';
+import {createDashboard,noticeText,noticeParts} from './auth/dashboard.mjs?v=20261226-board2';
 import {createActivityFeed,activityKinds,decidePermission,createInboxClient} from './auth/activity.mjs?v=20261212-staff';
 import {visibleWorkers,menuVisible,availableApps,introGroups} from './auth/presentation.mjs?v=20261003-inbox-history';
 import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261226-board1';
