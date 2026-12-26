@@ -186,7 +186,8 @@ function setGate(title,message,retry=false,loading=false){
  $('gate-title').textContent=title;
  $('gate-message').textContent=message;
  $('retry-connection').hidden=!retry;
- $('gate-login').hidden=$('hub-login').hidden||$('login-id').disabled;
+ // The fieldset disables both inputs while restoring or signing in.
+ $('gate-login').hidden=$('hub-login').hidden||$('login-id').matches(':disabled');
 }
 $('gate-login').onclick=()=>$('login-id').focus();
 // Embedding is a shell presentation policy; server app permissions remain authoritative.

@@ -23,7 +23,8 @@ async function run(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
  try{
   const context=await browser.newContext({viewport:{width:1280,height:840},hasTouch:true,reducedMotion:'reduce'});
-  let tickets=0;
+  let tickets=0,finishRestore;
+  const restoreGate=new Promise(resolve=>{finishRestore=resolve;});
   const errors=[];
   context.on('weberror',e=>errors.push(e.error().message));
   await context.route('**/*',async route=>{
@@ -34,7 +35,10 @@ async function run(){
    if(pathname.startsWith('/child/'))return serve('text/html',child);
    if(pathname==='/runtime-config.js')return serve('text/javascript',config);
    if(pathname==='/health')return route.fulfill({json:{ready:true}});
-   if(pathname==='/session')return route.fulfill({json:session});
+   if(pathname==='/session'){
+    await restoreGate;
+    return route.fulfill({json:session});
+   }
    if(pathname==='/ticket'){tickets++;return route.fulfill({json:{code:'t'.repeat(43)}});}
    if(pathname==='/exchange')return route.fulfill({json:{uid:'fixture',customToken:'test-only'}});
    if(pathname==='/workers')return route.fulfill({json:{workers:[
@@ -54,7 +58,11 @@ async function run(){
   });
   const page=await context.newPage();
   page.setDefaultTimeout(4000);
-  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.goto(base,{waitUntil:'commit'});
+  await page.getByText('저장된 로그인 확인 중',{exact:true}).waitFor({state:'attached'});
+  assert.equal(await page.locator('#login-id').isDisabled(),true);
+  assert.equal(await page.locator('#gate-login').isVisible(),false);
+  finishRestore();
   const nav=page.locator('#navigation'),tip=page.locator('#tooltip');
   const first=nav.locator('.nav-item').first(),info=nav.locator('.nav-info').first();
   // Keep a laptop's whole launch list visible. Its artwork follows the actual allowed apps.
