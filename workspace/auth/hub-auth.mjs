@@ -92,7 +92,10 @@ export async function createHubAuth({brokerUrl,recoveryUrl='https://asia-northea
       actor=null;await workerSdk.logout();
       usingWorker=false;
       await workerSdk.loginWithToken(result.customToken);
-      if(version!==generation){await workerSdk.logout();throw Error("로그인 계정이 변경되었습니다.");}
+      if(version!==generation||result.actor?.uid!==uid||workerSdk.user?.uid!==uid){
+        await workerSdk.logout();
+        throw Error("선택한 계정과 로그인 정보가 일치하지 않습니다. 계정을 다시 선택해 주세요.");
+      }
       usingWorker=true;actor=result.actor;
       if(remember){try{storage?.setItem(selectionKey,JSON.stringify({owner:ownerUid,uid,teacher:teacherMode}));}catch{}}
       return {...actor,canSwitchWorker:true,selectedAccount:true};

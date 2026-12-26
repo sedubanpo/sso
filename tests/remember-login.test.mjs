@@ -24,3 +24,23 @@ test('signed out startup checks health and never grants access on a restore erro
  }
  await assert.rejects(checkStartup({available:async()=>true,restore:async()=>{throw Error('denied');}}),/denied/);
 });
+
+test('reject a worker identity mismatch before rendering or persisting the new selection',async()=>{
+ const old=globalThis.fetch;
+ try{
+  for(const wrong of ['actor','customToken']){
+   const f=fixture();
+   globalThis.fetch=async(url,options)=>{
+    const response=await f.fetcher(url,options);
+    if(!url.endsWith('/switch-worker'))return response;
+    const data=await response.json();
+    if(wrong==='actor')data.actor.uid='unexpected';
+    else data.customToken='unexpected';
+    return {...response,json:async()=>data};
+   };
+   const auth=await f.create();await auth.login('admin@example.com','fixture',true);
+   await assert.rejects(auth.switchWorker('worker'),/일치하지/);
+   await assert.rejects(auth.getIdToken());assert.equal(f.stores.size,0);
+  }
+ }finally{globalThis.fetch=old;}
+});

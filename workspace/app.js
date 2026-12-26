@@ -2,10 +2,11 @@ import {presentFrames} from './auth/frame-presentation.mjs?v=20261212-menu';
 import {installLeaveGuard} from './auth/leave-guard.mjs';
 import {createInquiryDestination} from './auth/inquiry-destination.mjs';
 import {openAppTab} from './auth/new-tab.mjs?v=20261212-menu';
-import {createNoticeFeed} from './auth/notices.mjs?v=20260930';
+import {createNoticeFeed} from './auth/notices.mjs?v=20261226-board1';
+import {createDashboard,noticeText,noticeParts} from './auth/dashboard.mjs?v=20261226-board1';
 import {createActivityFeed,activityKinds,decidePermission,createInboxClient} from './auth/activity.mjs?v=20261212-staff';
 import {visibleWorkers,menuVisible,availableApps,introGroups} from './auth/presentation.mjs?v=20261003-inbox-history';
-import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261212-staff';
+import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261226-board1';
 import {createConnection} from './auth/connection.mjs?v=20261212-menu';
 'use strict';
 installLeaveGuard();
@@ -193,6 +194,7 @@ function setGate(title,message,retry=false,loading=false){
  gate.classList.toggle('is-loading',loading);
  gate.setAttribute('aria-busy',String(loading));
  $('loading-art').hidden=!loading;
+ if(loading)$('loading-art').dataset.app=selected;
  $('gate-logo').hidden=loading||!!actor;
  $('gate-title').textContent=title;
  $('gate-message').textContent=message;
@@ -217,9 +219,18 @@ function renderSelected(){
   const intake=app.id==='intranet'&&inquiryDestination.query(app.id).includes('inquiry=');
   $('external-description').textContent=actor.name+' 계정으로 새 탭에서 '+(intake?'문의 등록을':'업무를')+' 이어갈 수 있습니다.';
   $('external-label').textContent=app.name+' 새 탭에서 열기';
- }else if(state?.state==='ready')$('auth-gate').hidden=true;
+ }else if(state?.state==='ready'){
+  $('auth-gate').hidden=true;
+  // A resumed frame is interactive immediately. Show a short arrival cue without covering it.
+  const arrival=$('app-arrival');
+  arrival.dataset.app=selected;
+  arrival.getAnimations().forEach(animation=>animation.cancel());
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   arrival.animate([{transform:'scaleX(0)',opacity:1},{transform:'scaleX(1)',opacity:1,offset:.68},{transform:'scaleX(1)',opacity:0}],{duration:480,easing:'ease-out'});
+  }
+ }
  else if(state?.state==='error')setGate('앱에 연결하지 못했습니다',state.message,true);
- else setGate(app.name+'에 연결하고 있습니다',state?.message||'계정과 앱 사용 권한을 확인하고 있습니다.',!!state?.message,true);
+ else setGate(app.name+'에 연결하고 있습니다',state?.message||(state?.signingIn?actor.name+' 계정으로 로그인하고 있습니다.':'앱을 불러오고 있습니다.'),!!state?.message,true);
 }
 function pruneClosedTabs(){
  for(const item of popupConnections){
@@ -250,6 +261,7 @@ function showTabStatus(state){
   error:'새 탭에 연결하지 못했습니다. 앱 메뉴에서 다시 시도해 주세요.'
  };
  clearTimeout(tabStatusTimer);
+ $('tab-status').classList.toggle('pending',state==='pending');
  $('tab-status').textContent=message[state]||'새 탭에 연결하고 있습니다…';
  // Don't leave a stale banner over the workspace if a tab is closed during login.
  tabStatusTimer=setTimeout(()=>{$('tab-status').textContent='';},state==='ready'?4000:10000);
@@ -284,7 +296,14 @@ function connectApp(id,external=false,startupRetry=0){
  },getIdToken:()=>{if(actor!==expectedActor)throw Error('로그인 계정이 변경되었습니다.');return hubAuth.getIdToken();},onState:(state,message,delayed)=>{
    if(actor!==expectedActor)return;
    // The initial gate already covers the ticket exchange. Keep any slow warning visible.
-   if(state==='pending'&&!delayed)return;
+   if(state==='pending'&&!delayed){
+    const pending=connectionStates.get(id);
+    if(pending&&!pending.message){
+     pending.signingIn=true;
+     if(selected===id)renderSelected();
+    }
+    return;
+   }
    if(id==='desk'&&state==='ready')deskResume.retried=false;
    if(state==='ready')inquiryConnected(id,expectedActor.uid);
    connectionStates.set(id,{state,message});
@@ -346,7 +365,7 @@ async function logoutHub(){
  resetAppTools();drawNavigation();
  presentFrames(frames,'',null,$('frame-host'));
  setGate('로그아웃 중입니다','연결된 앱에서 로그아웃하고 있습니다.');
- noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
+ dashboard.stop();noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
  const logoutResults=await Promise.all([...connections.values(),...Array.from(popupConnections,x=>x.connection)].map(connection=>connection.logout().catch(()=>false)));connections.clear();popupConnections.clear();
  for(const frame of frames.values())frame.remove();frames.clear();connectionStates.clear();
  try{await hubAuth.logout();}finally{
@@ -402,7 +421,7 @@ function resetAppTools(){
 }
 function invalidateSession(){
  resetAppTools();
- actor=null;noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
+ actor=null;dashboard.stop();noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
  for(const c of connections.values())c.logout().catch(()=>{});
  for(const item of popupConnections)item.connection.logout().catch(()=>{});
  connections.clear();popupConnections.clear();for(const f of frames.values())f.remove();frames.clear();connectionStates.clear();
@@ -439,9 +458,23 @@ $('notice-close').onclick=()=>closeNotice();
 $('notice-refresh').onclick=()=>noticeFeed.refresh();
 $('notice-lms').onclick=()=>{closeNotice(false);selectApp('lms');};
 $('notice-prev').onclick=()=>noticeFeed.previous();$('notice-next').onclick=()=>noticeFeed.next();$('notice-pause').onclick=()=>noticeFeed.togglePaused();
+$('schedule-refresh').innerHTML=$('bulletin-refresh').innerHTML=icon('reload');
+const dashboard=createDashboard({
+ getActor:()=>actor,getToken:()=>hubAuth.getIdToken(),
+ openInbox:()=>$('activity-trigger').click(),refreshNotices:()=>noticeFeed.refresh()
+});
+let visibleNotice='';
 const noticeFeed=createNoticeFeed({shouldPause:()=>document.hidden||!$('notice-panel').hidden||$('notice-trigger').matches(':hover,:focus-within'),getToken:()=>hubAuth.getIdToken(),url:window.SEDU_HUB_CONFIG?.noticeUrl,onChange(state){
- if($('notice-content').textContent!==state.content)$('notice-content').scrollTop=0;
- $('notice-summary').textContent=state.summary;$('notice-count').textContent=state.count>1?`${state.index+1}/${state.count}`:'';$('notice-controls').hidden=!(state.count>1);$('notice-position').textContent=state.count>1?`${state.index+1} / ${state.count}`:'';$('notice-pause').textContent=state.paused?'자동 전환 재개':'자동 전환 멈춤';$('notice-pause').setAttribute('aria-pressed',String(!!state.paused));$('notice-content').textContent=state.content;$('notice-meta').textContent=state.meta||'';$('notice-status').textContent=state.status||'';$('notice-refresh').hidden=!actor;$('notice-refresh').disabled=state.loading||false;$('notice-lms').hidden=!actor?.apps.includes('lms');
+ dashboard.notices(state);
+ if(visibleNotice!==state.content){
+  visibleNotice=state.content;
+  if(state.count)noticeText($('notice-content'),state.content);
+  else $('notice-content').textContent=state.content;
+  $('notice-content').scrollTop=0;
+ }
+ $('notice-summary').textContent=state.count?noticeParts(state.summary).title:state.summary;
+ $('notice-count').textContent=state.count>1?`${state.index+1}/${state.count}`:'';$('notice-controls').hidden=!(state.count>1);$('notice-position').textContent=state.count>1?`${state.index+1} / ${state.count}`:'';$('notice-pause').textContent=state.paused?'자동 전환 재개':'자동 전환 멈춤';$('notice-pause').setAttribute('aria-pressed',String(!!state.paused));
+ $('notice-meta').textContent=state.meta||'';$('notice-status').textContent=state.status||'';$('notice-refresh').hidden=!actor;$('notice-refresh').disabled=state.loading||false;$('notice-lms').hidden=!actor?.apps.includes('lms');
 }});
 
 let passwordMode='reset',passwordBusy=false;
@@ -543,7 +576,7 @@ async function selectWorker(person,button){
  workerBusy=true;button.classList.add('is-connecting');button.querySelector('.worker-card-hint').textContent='연결하고 있습니다…';
  $('worker-dialog').querySelectorAll('button').forEach(b=>b.disabled=true);$('worker-result').textContent=person.name+' 계정으로 연결하고 있습니다…';
  try{
-  noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
+  dashboard.stop();noticeFeed.stop();activityFeed.stop();closeActivity(false);closeNotice(false);
   clearIntro();clearTimeout(tabStatusTimer);$('tab-status').textContent='';
   pruneClosedTabs();
   const results=await Promise.all([...connections.values(),...Array.from(popupConnections,x=>x.connection)].map(c=>c.logout().catch(()=>false)));
@@ -629,6 +662,7 @@ function showIntro(){
   for(const app of group.apps)addIntroLink(section,app,total);
   $('intro-apps').append(section);
  }
+ dashboard.show();
  $('hub-intro').scrollTop=0;
  $('current-app').focus({preventScroll:true});
 }
@@ -676,6 +710,7 @@ function closeActivity(focus=true){
 }
 function renderActivity(){
  const {items,sources,loading}=activityView,unread=items.filter(i=>!i.read).length;
+ $('board-inbox').textContent=loading&&!items.length?'내 업무 알림':unread?'읽지 않은 알림 '+unread+'건':'내 업무 알림';
  $('activity-badge').textContent=unread>99?'99+':String(unread);$('activity-badge').hidden=!unread;
  $('activity-trigger').setAttribute('aria-label','내 업무 알림'+(unread?', 읽지 않은 알림 '+unread+'건':''));
  const hours=items.filter(i=>i.kind==='hours-issue');

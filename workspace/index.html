@@ -8,12 +8,12 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js">
   <link rel="preconnect" href="https://asia-northeast3-fir-lms-prod.cloudfunctions.net" crossorigin>
   <link rel="icon" href="assets/hub-mark.svg">
-  <link rel="stylesheet" href="styles.css?v=20261226-workspace">
-  <link rel="modulepreload" href="auth/hub-auth.mjs?v=20261212-staff">
+  <link rel="stylesheet" href="styles.css?v=20261226-board1">
+  <link rel="modulepreload" href="auth/hub-auth.mjs?v=20261226-board1">
   <link rel="modulepreload" href="auth/connection.mjs?v=20261212-menu">
   <link rel="modulepreload" href="auth/visible-deadline.mjs?v=20261023-focus2">
   <script src="runtime-config.js" defer></script>
-  <script type="module" data-hub-start src="app.js?v=20261226-portal-links"></script>
+  <script type="module" data-hub-start src="app.js?v=20261226-board1"></script>
 </head>
 <body>
 <a class="skip" href="#workspace">작업 화면으로 건너뛰기</a>
@@ -76,7 +76,7 @@
   </button>
   <section id="notice-panel" class="popover" aria-label="S-LMS 공지사항" hidden>
     <div class="panel-heading"><h2>공지사항 <small>S-LMS</small></h2><button class="icon-button" id="notice-close" aria-label="공지사항 닫기"></button></div>
-    <p id="notice-content">로그인하면 S-LMS의 공지사항을 확인할 수 있습니다.</p>
+    <div id="notice-content">로그인하면 S-LMS의 공지사항을 확인할 수 있습니다.</div>
     <p id="notice-meta"></p>
     <div id="notice-controls" hidden>
       <button id="notice-prev" class="button" aria-label="이전 공지">이전</button>
@@ -98,14 +98,50 @@
   <section class="app-stage" aria-label="선택한 앱">
     <section id="hub-intro" aria-labelledby="intro-title" hidden>
       <div class="intro-inner">
+        <div class="intro-story">
+          <div>
+            <h2 id="intro-title"><time id="board-date"></time> <span id="board-day"></span></h2>
+            <div class="board-welcome"><p id="intro-greeting"></p><button id="board-inbox" type="button">내 업무 알림</button></div>
+          </div>
+          <div class="intro-emblem">
+            <svg class="intro-trails" id="intro-trails" viewBox="0 0 460 204" aria-hidden="true"></svg>
+            <img src="assets/sedu-logo.png" alt="에스에듀 학원" width="1000" height="1000">
+          </div>
+          <button id="intro-replay" type="button" class="icon-button" aria-label="애니메이션 다시 보기" title="애니메이션 다시 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg></button>
+        </div>
         <div class="intro-layout">
-          <div class="intro-story">
-            <h2 id="intro-title">수업에서 운영까지,<br>하나로 이어지는 하루.</h2>
-            <p id="intro-greeting"></p>
-            <div class="intro-emblem">
-              <svg class="intro-trails" id="intro-trails" viewBox="0 0 460 204" aria-hidden="true"></svg>
-              <img src="assets/sedu-logo.png" alt="에스에듀 학원" width="1000" height="1000">
-            </div>
+          <div class="board-brief">
+            <section id="board-calendar" aria-labelledby="schedule-title">
+              <div class="board-heading">
+                <h3 id="schedule-title">학교별 주요 일정</h3>
+                <select id="school-filter" aria-label="학교 선택"></select>
+                <button class="icon-button" id="schedule-refresh" title="일정 새로고침" aria-label="일정 새로고침"></button>
+              </div>
+              <div class="event-layout">
+                <div class="month">
+                  <div class="month-tools">
+                    <strong id="calendar-month" aria-live="polite"></strong>
+                    <button id="month-today">오늘</button>
+                    <button id="month-prev" aria-label="이전 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+                    <button id="month-next" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+                  </div>
+                  <div id="month-grid" role="group" aria-labelledby="calendar-month"></div>
+                </div>
+                <div class="agenda">
+                  <div class="agenda-tools"><strong id="agenda-caption" aria-live="polite"></strong><button id="show-month" hidden>한 달 보기</button></div>
+                  <p id="schedule-note" role="status"></p>
+                  <ul id="agenda-list" aria-label="학교 일정 목록" tabindex="0"></ul>
+                </div>
+              </div>
+            </section>
+            <section class="board-news" aria-labelledby="news-title">
+              <div class="board-heading">
+                <h3 id="news-title">공지사항 <small>S-LMS</small></h3>
+                <button class="icon-button" id="bulletin-refresh" title="공지 새로고침" aria-label="공지 새로고침"></button>
+              </div>
+              <p id="bulletin-status" role="status"></p>
+              <div id="bulletins"></div>
+            </section>
           </div>
           <div class="intro-destinations">
             <div class="intro-list-title"><h3 id="intro-menu-title">업무 앱</h3><span id="intro-app-count"></span></div>
@@ -113,15 +149,17 @@
             <p id="intro-empty" hidden>사용할 수 있는 앱이 없습니다. 관리자에게 앱 사용 권한을 확인해 주세요.</p>
           </div>
         </div>
-        <footer class="intro-bottom">
-          <p>상단 로고를 누르면 시작 화면으로 돌아옵니다.</p>
-          <button id="intro-replay" type="button">애니메이션 다시 보기 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg></button>
-        </footer>
       </div>
     </section>
     <div id="auth-gate">
       <div id="loading-art" hidden aria-hidden="true">
-        <div class="orbit orbit-one"><i></i></div><div class="orbit orbit-two"><i></i></div>
+        <img class="loading-origin" src="assets/sedu-logo.png" width="62" height="62" alt="">
+        <svg class="loading-link" viewBox="0 0 154 80">
+          <path id="flight" d="M2 40C40 40 41 10 77 10S116 40 152 40"/>
+          <path id="route-line" d="M2 40H152"/>
+          <path id="return-line" d="M2 40C40 40 41 70 77 70S116 40 152 40"/>
+          <use href="#flight"/><use href="#route-line"/><use href="#return-line"/>
+        </svg>
         <div class="loading-core" id="loading-icon"></div>
       </div>
       <img id="gate-logo" src="assets/sedu-logo.png" alt="에스에듀 학원" width="88" height="88">
@@ -130,6 +168,7 @@
       <button id="gate-login" hidden>아이디 입력란으로 이동 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></button>
     </div>
     <div id="frame-host"></div>
+    <div id="app-arrival" aria-hidden="true"></div>
     <div id="external-panel" hidden>
       <div id="external-symbol" aria-hidden="true"></div>
       <h2 id="external-title"></h2>
