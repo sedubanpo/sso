@@ -44,6 +44,10 @@ const popupConnections=new Set();
 let tabStatusTimer;
 const connections=new Map(),frames=new Map(),connectionStates=new Map();
 const inquiryDestination=createInquiryDestination({href:location.href});
+// Capture just the requested app at startup. Subsequent menu navigation writes
+// the same query parameter, but must not carry it over to a different account.
+const startupParams=new URLSearchParams(location.search);
+let initialApp=startupParams.getAll('app').length===1&&!startupParams.has('inquiry')?startupParams.get('app'):'';
 function updateWorkspaceRoute(){
  const query=selected?inquiryDestination.query(selected):'';
  if(location.search!==query||location.hash)history.replaceState(null,'',location.pathname+query);
@@ -54,9 +58,16 @@ function clearInquiryDestination(){
  updateWorkspaceRoute();
  if(selected==='intranet'&&actor?.appEntries?.intranet){$('external').href=actor.appEntries.intranet.url;}
 }
-function resumeInquiryDestination(){
+function openInitialDestination(){
+ const requested=initialApp;
+ initialApp='';
  try{if(inquiryDestination.resume(actor)){selectApp('intranet');return;}}
  catch(error){clearInquiryDestination();setGate('문의 등록 화면을 열 수 없습니다',error.message);return;}
+ if((requested==='lms'||requested==='teacher-portal')&&actor?.appEntries?.[requested]?.url&&
+    availableApps(apps,actor).some(app=>app.id===requested)){
+  selectApp(requested);
+  return;
+ }
  showIntro();
 }
 function appEntryUrl(id,entry){
@@ -312,7 +323,7 @@ async function enterSession(result){
    actor=result;$('hub-login').hidden=true;$('user-strip').hidden=false;$('user-name').textContent=actor.name;$('user-name').title=actor.name;$('login-password').value='';
    $('choose-worker').hidden=!result.canSwitchWorker;$('choose-teacher').hidden=!result.canSwitchTeacher;$('change-password').hidden=!!result.selectedAccount;
    if(result.canSwitchWorker&&!result.selectedAccount){actor=null;drawNavigation();setGate('근무자 계정을 선택해 주세요','선택한 계정의 권한으로 업무를 시작합니다.');await showWorkers(true);}
-   else{noticeFeed.start();activityFeed.start();drawNavigation();resumeInquiryDestination();$('current-app').focus();}
+   else{noticeFeed.start();activityFeed.start();drawNavigation();openInitialDestination();$('current-app').focus();}
 }
 async function loginFromHeader(event){
  event.preventDefault();if(authBusy||event.isComposing)return;authBusy=true;
@@ -378,6 +389,7 @@ tick();setInterval(tick,1000);
 document.addEventListener('visibilitychange',tick);
 $('sidebar').inert=mobile.matches;$('external').hidden=true;$('reload').hidden=true;$('current-app').textContent='작업공간';
 function resetAppTools(){
+ initialApp='';
  pruneClosedTabs();
  selected='';clearInquiryDestination();hideTip();closeHelp(false);
  closeMenu();clearIntro();
@@ -538,7 +550,7 @@ async function selectWorker(person,button){
   connections.clear();if(results.every(Boolean))popupConnections.clear();else pruneClosedTabs();for(const frame of frames.values())frame.remove();frames.clear();connectionStates.clear();actor=null;drawNavigation();
   if(results.some(x=>!x))throw Error('일부 앱의 로그아웃을 확인하지 못했습니다. 별도로 열린 앱 탭을 닫은 뒤 다시 선택해 주세요.');
   actor=await hubAuth.switchWorker(person.uid,teacherMode);$('choose-teacher').hidden=!actor.canSwitchTeacher;$('user-name').textContent=actor.name;$('user-name').title=actor.name;$('change-password').hidden=true;
-   workerRequired=false;$('worker-dialog').close();noticeFeed.start();activityFeed.start();drawNavigation();resumeInquiryDestination();
+   workerRequired=false;$('worker-dialog').close();noticeFeed.start();activityFeed.start();drawNavigation();openInitialDestination();
  }catch(error){workerRequired=true;$('worker-cancel').textContent='로그아웃';$('worker-result').textContent=error.message;setGate('근무자 계정 선택이 필요합니다','계정 연결을 완료한 뒤 앱을 이용할 수 있습니다.');}
  finally{workerBusy=false;$('worker-query').disabled=false;$('worker-dialog').querySelectorAll('button').forEach(b=>b.disabled=false);button.classList.remove('is-connecting');button.querySelector('.worker-card-hint').textContent=person.position==='공용 계정'?'공용으로 시작':'선택하여 시작';if($('worker-dialog').open)button.focus();}
 }

@@ -14,7 +14,9 @@ const html = fs.readFileSync(root+'/index.html','utf8')
   .replace(/<link rel="(?:modulepreload|preconnect)" href="https:[^>]+>/g,'')
   .replace(/<script type="module" data-hub-start[^>]*><\/script>/,
     '<script type="module">import {bootAuthentication} from "/app.js";' +
-    'await bootAuthentication(async()=>({user:{uid:"fixture",getIdToken:async()=>"test-only"},logout:async()=>{}}));</script>');
+    'const user={uid:"fixture",getIdToken:async()=>"test-only"};' +
+    'await bootAuthentication(async()=>({user:location.hash==="#signed-out"?null:user,' +
+    'async login(){this.user=user},async loginWithToken(uid){this.user={...user,uid}},async logout(){this.user=null}}));</script>');
 const child = '<script type="module">import {installSso} from "/auth/client.mjs";' +
   'installSso({appId:location.pathname.split("/").pop(),brokerUrl:location.origin,hubOrigins:[location.origin],' +
   'signIn:async()=>document.body.textContent="connected",signOut:async()=>{}});</script>';
@@ -39,10 +41,15 @@ async function run(){
     await restoreGate;
     return route.fulfill({json:session});
    }
+   if(pathname==='/switch-worker'){
+    const {uid}=route.request().postDataJSON();
+    return route.fulfill({json:{actor:{...session,uid},customToken:uid}});
+   }
    if(pathname==='/ticket'){tickets++;return route.fulfill({json:{code:'t'.repeat(43)}});}
    if(pathname==='/exchange')return route.fulfill({json:{uid:'fixture',customToken:'test-only'}});
    if(pathname==='/workers')return route.fulfill({json:{workers:[
-    {uid:'fixture',name:'테스트',position:'실장'}, {uid:'dev',name:'codex',position:'사원'}
+    {uid:'fixture',name:'테스트',position:'실장'}, {uid:'dev',name:'codex',position:'사원'},
+    ...(!session.selectedAccount?[{uid:'alternate',name:'두번째',position:'사원'}]:[])
    ]}});
    if(pathname==='/teachers')return route.fulfill({json:{workers:Array.from({length:12},(_,i)=>({
     uid:'teacher'+i,name:'강사 '+i,position:i===11?'팀장':'강사'
@@ -177,6 +184,58 @@ async function run(){
   await first.waitFor();
   assert.deepEqual(await nav.locator('.nav-item').evaluateAll(rows=>rows.map(row=>row.dataset.app)),ids.slice(0,3));
   assert.equal(await page.locator('#intro-trails g').count(),3);
+  // Portal links open a new hub tab. The destination survives authentication,
+  // but neither a route parameter nor switching accounts may grant app access.
+  async function expectConnected(id){
+   await page.frameLocator('#frame-host iframe').getByText('connected',{exact:true}).waitFor();
+   await page.locator('#frame-host iframe:not([inert])').waitFor();
+   assert.equal(await nav.locator('[aria-current]').getAttribute('data-app'),id);
+   assert.equal(new URL(page.url()).search,'?app='+id);
+   assert.equal(await page.locator('#hub-intro').isVisible(),false);
+  }
+  for(const id of ['lms','teacher-portal']){
+   await page.goto(base+'/?app='+id);
+   await expectConnected(id);
+   await page.locator('#home-button').click();
+   await page.locator('#hub-intro').waitFor();
+   assert.equal(new URL(page.url()).search,'');
+   assert.equal(await page.locator('iframe:not([inert])').count(),0);
+  }
+  await page.goto(base+'/?app=lms#signed-out');
+  await page.locator('#hub-login #login-id:enabled').waitFor();
+  assert.equal(await page.locator('iframe').count(),0);
+  await page.locator('#login-id').fill('fixture@example.org');
+  await page.locator('#login-password').fill('fixture');
+  await page.locator('#login-password').press('Enter');
+  await expectConnected('lms');
+  const beforeDenied=tickets;
+  session.apps=ids.filter(id=>id!=='lms');
+  for(const query of ['?app=lms','?app=desk','?app=lms&app=teacher-portal','?app=https://example.org']){
+   await page.goto(base+'/'+query);
+   await page.locator('#hub-intro').waitFor();
+   assert.equal(new URL(page.url()).search,'');
+   assert.equal(await page.locator('iframe').count(),0);
+  }
+  session.apps=ids;
+  session.appEntries={...appEntries,lms:undefined};
+  await page.goto(base+'/?app=lms');
+  await page.locator('#hub-intro').waitFor();
+  session.appEntries=appEntries;
+  await page.goto(base+'/?app=lms&inquiry=invalid');
+  await page.getByText('문의 등록 화면을 열 수 없습니다',{exact:true}).waitFor();
+  assert.equal(tickets,beforeDenied);
+  session.role='staff';session.canSwitchWorker=true;session.selectedAccount=false;
+  await page.goto(base+'/?app=lms');
+  await page.locator('.worker-card').first().waitFor();
+  assert.equal(tickets,beforeDenied);
+  await page.locator('.worker-card').first().click();
+  await expectConnected('lms');
+  assert.equal(tickets,beforeDenied+1);
+  await page.locator('#choose-worker').click();
+  await page.locator('.worker-card:not(.is-current)').first().click();
+  await page.locator('#hub-intro').waitFor();
+  assert.equal(tickets,beforeDenied+1);
+  console.log('PASS authorized portal and S-LMS destinations after restore, login and worker selection, no stale launch or forbidden fallback');
   assert.deepEqual(errors,[]);
   console.log('PASS responsive home, matching app routes, account search, current worker, reports-only inbox, history, external launch, login focus');
   console.log('PASS 7 inline menus, hover, focus, touch, Escape, popup isolation, warm return, inert home, closed popup logout, teacher menu');
