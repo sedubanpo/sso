@@ -13,6 +13,13 @@ export function sanitizeItem(item,actor){
  const row={id:item.id,kind:item.kind,appId:item.appId,title:String(item.title||'').slice(0,120),summary:String(item.summary||'').slice(0,240),createdAt:new Date(item.createdAt).toISOString(),request:item.request===true,resolved:item.resolved===true};
  if(!row.title)return null;return row;
 }
+// A prior version also set read=true when filing, deleting or submitting.
+// Preserve an unknown result if the legacy flag cannot prove a user read.
+function requestRead(row){
+  if(typeof row.requestRead==='boolean')return row.requestRead;
+  if(row.read===false)return false;
+  return row.read===true&&row.state==='active'&&!row.resolved&&!row.changedAt?true:null;
+}
 export function createInboxStore(db){
  return async function handle(actor,input={}){
   const collection=db.collection('_hubInbox').doc(actor.uid).collection('items');
@@ -22,13 +29,22 @@ export function createInboxStore(db){
    await db.runTransaction(async tx=>{
      const ref=collection.doc(input.key),snap=await tx.get(ref),row=snap.data();
      if(!row||row.kind!=='hours-request'||!sanitizeItem(row,actor))throw new HttpError(404,'알림을 찾지 못했습니다.');
-     if(!row.read&&row.createdAt===input.createdAt)tx.update(ref,{read:true});
+     if(row.requestRead!==true&&row.createdAt===input.createdAt)tx.update(ref,{read:true,requestRead:true});
    });
    return {saved:true};
  }
  if(input.action==='state'){
    if(!/^[a-f0-9]{64}$/.test(input.key||'')||!['active','archived','deleted'].includes(input.state))throw new HttpError(400,'알림과 처리 방식을 확인해 주세요.');
-   await db.runTransaction(async tx=>{const ref=collection.doc(input.key),snap=await tx.get(ref);if(!snap.exists||!sanitizeItem(snap.data(),actor))throw new HttpError(404,'알림을 찾지 못했습니다.');tx.update(ref,{state:input.state,read:true,restored:input.state==='active',changedAt:new Date().toISOString()});});
+   await db.runTransaction(async tx=>{
+     const ref=collection.doc(input.key),snap=await tx.get(ref),row=snap.data();
+     if(!snap.exists||!sanitizeItem(row,actor))throw new HttpError(404,'알림을 찾지 못했습니다.');
+     const changes={state:input.state,read:true,restored:input.state==='active',changedAt:new Date().toISOString()};
+     if(row.kind==='hours-request'){
+       if(input.createdAt&&row.createdAt!==input.createdAt)throw new HttpError(409,'새 요청이 왔습니다. 알림을 새로고침해 주세요.');
+       changes.requestRead=requestRead(row);
+     }
+     tx.update(ref,changes);
+   });
    return {saved:true};
   }
   if(input.action==='history'){
