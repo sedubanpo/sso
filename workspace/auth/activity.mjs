@@ -83,7 +83,7 @@ export function createActivityFeed({getActor,getToken,onChange,sources,inbox=nul
  }
  function rememberRead(item){
   read.add(item.id+'@'+item.createdAt);
-  if(item.kind!=='hours-request'||!item.key||item.read||!inbox)return;
+  if(item.kind!=='hours-request'||!item.key||item.requestRead===true||!inbox)return;
   const selected=getActor();
   Promise.resolve().then(()=>getToken()).then(token=>{
    if(selected===getActor()&&active)return inbox.call({action:'readHours',key:item.key,createdAt:item.createdAt},token);
@@ -95,12 +95,15 @@ export function createActivityFeed({getActor,getToken,onChange,sources,inbox=nul
    const operation={};pendingState=operation;const selected=getActor(),version=++epoch;controllers.forEach(c=>c.abort());controllers=[];busy=false;
    try{
     const token=await getToken();if(selected!==getActor()||version!==epoch)return;
-    await inbox.call({action:'state',key:item.key,state},token);if(selected!==getActor()||version!==epoch)return;
+    await inbox.call({action:'state',key:item.key,state,...(item.kind==='hours-request'?{createdAt:item.createdAt}:{})},token);if(selected!==getActor()||version!==epoch)return;
     const update=row=>row.key===item.key?{...row,state,read:true}:row;
     history=history.map(update);archived=archived.filter(row=>row.key!==item.key);if(state==='archived')archived.unshift({...item,state,read:true});
     items=items.filter(row=>row.key!==item.key);if(state==='active')items.unshift({...item,state,read:true});emit();await refresh();
    }finally{if(pendingState===operation)pendingState=null;}
-  },async loadMore(){if(!inbox||!nextCursor)return;const selected=getActor(),version=epoch,token=await getToken();if(version!==epoch)return;const result=await inbox.call({action:'history',cursor:nextCursor},token);if(selected!==getActor()||version!==epoch)return;history=[...new Map([...history,...result.items].map(row=>[row.key,row])).values()];nextCursor=result.nextCursor;emit();},markRead(id){const item=items.find(i=>i.id===id);if(item)rememberRead(item);emit();},markAllRead(){items.forEach(rememberRead);emit();}};
+  },async loadMore(){if(!inbox||!nextCursor)return;const selected=getActor(),version=epoch,token=await getToken();if(version!==epoch)return;const result=await inbox.call({action:'history',cursor:nextCursor},token);if(selected!==getActor()||version!==epoch)return;history=[...new Map([...history,...result.items].map(row=>[row.key,row])).values()];nextCursor=result.nextCursor;emit();},markRead(id,createdAt){
+    const item=[...items,...history,...archived].find(i=>i.id===id&&(!createdAt||i.createdAt===createdAt));
+    if(item)rememberRead(item);emit();
+  },markAllRead(){items.filter(item=>!item.read).forEach(rememberRead);emit();}};
 }
 
 export async function decidePermission({getToken,id,status,url='https://asia-northeast3-fir-lms-prod.cloudfunctions.net/hubPermissionApi',fetcher=fetch}){
