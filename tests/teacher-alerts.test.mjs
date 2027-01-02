@@ -84,7 +84,7 @@ test('native hours requests are scoped to the teacher and cannot be minted by sy
     get:async()=>({docs:docs.has(uid)?[{id:key,data:()=>docs.get(uid)}]:[],size:docs.has(uid)?1:0})};
    return query;
   }})};
- },runTransaction:fn=>fn({get:async uid=>({data:()=>docs.get(uid)}),update:(uid,values)=>Object.assign(docs.get(uid),values)})});
+ },runTransaction:fn=>fn({get:async uid=>({exists:docs.has(uid),data:()=>docs.get(uid)}),update:(uid,values)=>Object.assign(docs.get(uid),values)})});
  const sync={action:'sync',items:[notice]};
  assert.equal((await store(target,sync)).active[0].date,notice.date);
  assert.deepEqual((await store({...target,uid:'other'},sync)).active,[]);
@@ -95,7 +95,16 @@ test('native hours requests are scoped to the teacher and cannot be minted by sy
  const req={action:'readHours',key,createdAt:notice.createdAt};
  await assert.rejects(store({...target,uid:'other'},req));
  await store(target,{...req,createdAt:''});assert.equal(docs.get(target.uid).read,false);
- await store(target,req);assert.equal(docs.get(target.uid).read,true);
+ const state={action:'state',key,state:'archived',createdAt:notice.createdAt};
+ await assert.rejects(store(target,{...state,createdAt:'stale'}));
+ await store(target,state);
+ assert.equal(docs.get(target.uid).read,true);
+ assert.equal(docs.get(target.uid).requestRead,false);
+ await store(target,req);assert.equal(docs.get(target.uid).requestRead,true);
+ await store(target,{...state,state:'deleted'});
+ assert.equal(docs.get(target.uid).requestRead,true);
+ docs.set(target.uid,{...notice,createdAt:'2026-01-03T00:00:00.000Z',requestRead:false});
+ await store(target,req);assert.equal(docs.get(target.uid).requestRead,false);
 });
 test('an active request shows on refresh and persists its read receipt only for this account',async()=>{
  const key='1'.repeat(64),calls=[];
@@ -128,4 +137,18 @@ test('hours link survives cold startup, works warm and cancels on identity chang
  open({...notice,date:'2027-01-04'});actor={...target,role:'staff'};open();
  assert.equal(failures,2);assert.equal(messages.length,2);
  assert.deepEqual(selected,['timetable','timetable','timetable']);dest.clear();
+});
+
+test('archive click acknowledges the displayed version, never the replacement with the same ID',async()=>{
+ const key='a'.repeat(64),calls=[];
+ const past={...notice,read:true,requestRead:false,state:'archived',key};
+ const next={...notice,key,createdAt:'2026-01-03T00:00:00.000Z'};
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ const feed=createActivityFeed({getActor:()=>target,getToken:async()=>'fixture',sources:[],onChange(){},
+  inbox:{call:async body=>{calls.push(body);return {states:[],active:[next],archived:[past],history:[]};}},
+  timers:{setInterval(){},clearInterval(){}}});
+ feed.start();await tick();
+ feed.markRead(past.id,past.createdAt);await tick();
+ feed.markAllRead();await tick();feed.stop();
+ assert.deepEqual(calls.slice(1).map(c=>c.createdAt),[past.createdAt,next.createdAt]);
 });
