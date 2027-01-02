@@ -4,7 +4,7 @@ import {createInquiryDestination} from './auth/inquiry-destination.mjs';
 import {openAppTab} from './auth/new-tab.mjs?v=20261212-menu';
 import {createNoticeFeed} from './auth/notices.mjs?v=20261226-board1';
 import {createDashboard,noticeText,noticeParts} from './auth/dashboard.mjs?v=20261226-board2';
-import {createActivityFeed,activityKinds,decidePermission,createInboxClient,createHoursDestination} from './auth/activity.mjs?v=20270102-hours1';
+import {createActivityFeed,activityKinds,decidePermission,createInboxClient,createHoursDestination} from './auth/activity.mjs?v=20270102-hours2';
 import {visibleWorkers,menuVisible,availableApps,introGroups} from './auth/presentation.mjs?v=20261003-inbox-history';
 import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261226-board1';
 import {createConnection} from './auth/connection.mjs?v=20261212-menu';
@@ -755,7 +755,7 @@ function renderActivity(){
   button.append(meta,title,summary,action);const recipient=actor;
   button.onclick=()=>{
    if(!actor||actor!==recipient)return;
-   activityFeed.markRead(item.id);closeActivity(false);
+   activityFeed.markRead(item.id,item.createdAt);closeActivity(false);
    if(item.kind==='hours-request')hoursDestination.open(item,selectApp);
    else selectApp(item.appId);
    $('current-app').focus();
