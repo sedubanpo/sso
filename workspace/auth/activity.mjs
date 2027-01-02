@@ -1,5 +1,6 @@
 // Read-only inbox. Source APIs authenticate the selected Firebase identity.
 export const activityKinds={
+ 'hours-request':{label:'시수 제출 요청',app:'timetable',request:true},
  'permission-granted':{label:'학생 권한 추가',app:'lms'},
  'permission-request':{label:'권한 요청',app:'lms',request:true,staff:true},'hours-issue':{label:'시수 오류 제보',app:'teacher-portal',request:true,staff:true},
  'desk-task':{label:'업무 처리',app:'desk',request:true},attendance:{label:'출퇴근',app:'desk'},
@@ -11,7 +12,7 @@ const text=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 export function normalizeActivity(rows,actor,sourceApp){
  const seen=new Set();
  return (Array.isArray(rows)?rows:[]).slice(0,300).flatMap(row=>{
-  if(!row||row.recipientUid!==actor?.uid)return [];
+  if(!row||row.kind==='hours-request'||row.recipientUid!==actor?.uid)return [];
   const kind=activityKinds[row.kind],id=text(row.id,200),title=text(row.title,120),at=Date.parse(row.createdAt);
   if(!kind||kind.app!==sourceApp||!actor.apps.includes(kind.app)||!id||!title||!Number.isFinite(at)||at>Date.now()+300000)return [];
   if(actor.role!=='staff'&&(kind.app==='desk'||kind.staff))return [];
@@ -71,12 +72,22 @@ export function createActivityFeed({getActor,getToken,onChange,sources,inbox=nul
    if(version!==epoch||getActor()!==actor)return;
    const states=new Map(saved.states.map(row=>[row.id+'@'+row.createdAt,row]));
    items=items.map(item=>({...item,...Object.fromEntries(['key','state','read'].map(k=>[k,states.get(item.id+'@'+item.createdAt)?.[k]]))})).filter(item=>!item.state||item.state==='active');
-   const grants=saved.active.filter(item=>(item.kind==='permission-granted'||item.restored===true)&&actor.apps.includes(item.appId));
+   const grants=saved.active.filter(item=>actor.apps.includes(item.appId)&&(item.kind==='hours-request'
+      ?actor.role==='teacher'&&item.appId==='timetable'&&(!item.resolved||item.restored===true)
+      :item.kind==='permission-granted'||item.restored===true));
    items=[...new Map([...items,...grants].map(i=>[i.id+'@'+i.createdAt,i])).values()].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
    history=saved.history;archived=saved.archived||[];nextCursor=saved.nextCursor;
    statuses.push({key:'inbox',label:'알림 보관함',state:saved.partial?'partial':'ready'});
   }catch{if(version!==epoch||getActor()!==actor)return;statuses.push({key:'inbox',label:'알림 보관함',state:'error'});}}
   busy=false;emit();
+ }
+ function rememberRead(item){
+  read.add(item.id+'@'+item.createdAt);
+  if(item.kind!=='hours-request'||!item.key||item.read||!inbox)return;
+  const selected=getActor();
+  Promise.resolve().then(()=>getToken()).then(token=>{
+   if(selected===getActor()&&active)return inbox.call({action:'readHours',key:item.key,createdAt:item.createdAt},token);
+  }).catch(()=>{/* Keep navigation available if the read receipt is delayed. */});
  }
  return {start(){stop();active=true;refresh();interval=timers.setInterval(()=>{if(!isHidden())refresh();},300000);},stop,refresh,async setState(item,state){
    if(!inbox||!item.key)throw Error('알림 저장소 연결을 확인한 뒤 다시 시도해 주세요.');
@@ -89,7 +100,7 @@ export function createActivityFeed({getActor,getToken,onChange,sources,inbox=nul
     history=history.map(update);archived=archived.filter(row=>row.key!==item.key);if(state==='archived')archived.unshift({...item,state,read:true});
     items=items.filter(row=>row.key!==item.key);if(state==='active')items.unshift({...item,state,read:true});emit();await refresh();
    }finally{if(pendingState===operation)pendingState=null;}
-  },async loadMore(){if(!inbox||!nextCursor)return;const selected=getActor(),version=epoch,token=await getToken();if(version!==epoch)return;const result=await inbox.call({action:'history',cursor:nextCursor},token);if(selected!==getActor()||version!==epoch)return;history=[...new Map([...history,...result.items].map(row=>[row.key,row])).values()];nextCursor=result.nextCursor;emit();},markRead(id){const item=items.find(i=>i.id===id);if(item)read.add(item.id+'@'+item.createdAt);emit();},markAllRead(){items.forEach(i=>read.add(i.id+'@'+i.createdAt));emit();}};
+  },async loadMore(){if(!inbox||!nextCursor)return;const selected=getActor(),version=epoch,token=await getToken();if(version!==epoch)return;const result=await inbox.call({action:'history',cursor:nextCursor},token);if(selected!==getActor()||version!==epoch)return;history=[...new Map([...history,...result.items].map(row=>[row.key,row])).values()];nextCursor=result.nextCursor;emit();},markRead(id){const item=items.find(i=>i.id===id);if(item)rememberRead(item);emit();},markAllRead(){items.forEach(rememberRead);emit();}};
 }
 
 export async function decidePermission({getToken,id,status,url='https://asia-northeast3-fir-lms-prod.cloudfunctions.net/hubPermissionApi',fetcher=fetch}){
@@ -103,3 +114,44 @@ export function createInboxClient(url,fetcher=fetch){return {async call(input,to
  const response=await fetcher(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(20000)});
  const result=await response.json();if(!response.ok)throw Error(result.error||'알림을 저장하지 못했습니다. 다시 시도해 주세요.');return result;
 }};}
+
+// Open the selected teaching day only in the authenticated timetable frame.
+// Hold a click through cold SSO startup, discard it on navigation or account changes.
+export function createHoursDestination({getActor,getFrame,getConnection,isCurrent,onFailure,windowObject=window}){
+ const origin='https://sedubanpo.github.io';
+ let pending=null,timer;
+ function clear(){clearTimeout(timer);pending=null;}
+ function deliver(){
+  if(!pending||pending.sent)return;
+  if(getActor()!==pending.actor||!isCurrent()){clear();return;}
+  const connection=getConnection(),frame=getFrame();
+  if(!connection?.ready||!frame?.contentWindow)return;
+  const url=new URL(connection.url),nonce=url.searchParams.get('hub_nonce');
+  if(url.origin!==origin||!/^[A-Za-z0-9_-]{43}$/.test(nonce||'')){clear();onFailure();return;}
+  const current=pending;
+  current.sent=true;current.target=frame.contentWindow;current.nonce=nonce;
+  current.target.postMessage({channel:'sedu-hours-v1',type:'open',nonce,date:current.date,
+    uid:current.actor.uid,requestId:current.id},origin);
+  timer=setTimeout(()=>{
+   if(pending===current&&getActor()===current.actor&&isCurrent())onFailure();
+   if(pending===current)clear();
+  },8000);
+ }
+ windowObject.addEventListener('message',event=>{
+  const m=event.data;
+  if(!pending?.sent||event.source!==pending.target||event.origin!==origin||m?.channel!=='sedu-hours-v1'||
+    m.nonce!==pending.nonce||m.requestId!==pending.id||m.type!=='opened')return;
+  clear();
+ });
+ function open(item,select){
+  clear();
+  const actor=getActor(),d=item?.date;
+  if(actor?.role!=='teacher'||!actor.apps.includes('timetable')||item?.appId!=='timetable'||
+    item.kind!=='hours-request'||item.id!=='timetable:hours-request:'+d||
+    typeof d!=='string'||!/^20\d\d-\d\d-\d\d$/.test(d)||!Number.isFinite(Date.parse(d))||
+    new Date(d).toISOString().slice(0,10)!==d){onFailure();return;}
+  pending={actor,date:d,id:crypto.randomUUID()};
+  select('timetable');deliver();
+ }
+ return {open,deliver,clear};
+}
