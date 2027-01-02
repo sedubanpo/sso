@@ -67,3 +67,65 @@ test('no escalation or retry loop on denied, failed, teacher, or changed session
   f.feed.stop();
  }
 });
+
+import {createHoursDestination,normalizeActivity} from '../workspace/auth/activity.mjs';
+import {createInboxStore,sanitizeItem} from '../_hub-sso-server/inbox.mjs';
+const target={role:'teacher',uid:'teacher-a',apps:['timetable']};
+const notice={kind:'hours-request',date:'2027-01-02',id:'timetable:hours-request:2027-01-02',appId:'timetable',
+ title:'시수 제출 요청',summary:'시수 입력',request:true,read:false,state:'active',createdAt:'2026-01-02T00:00:00.000Z'};
+test('native hours requests are scoped to the teacher and cannot be minted by sync',async()=>{
+ const key='a'.repeat(64);
+ const docs=new Map([[target.uid,{...notice}]]);
+ const store=createInboxStore({collection:name=>{
+  assert.equal(name,'_hubInbox');
+  return {doc:uid=>({collection:()=>{
+   const query={where(){return query;},orderBy(){return query;},limit(){return query;},
+    doc:k=>{assert.equal(k,key);return uid;},
+    get:async()=>({docs:docs.has(uid)?[{id:key,data:()=>docs.get(uid)}]:[],size:docs.has(uid)?1:0})};
+   return query;
+  }})};
+ },runTransaction:fn=>fn({get:async uid=>({data:()=>docs.get(uid)}),update:(uid,values)=>Object.assign(docs.get(uid),values)})});
+ const sync={action:'sync',items:[notice]};
+ assert.equal((await store(target,sync)).active[0].date,notice.date);
+ assert.deepEqual((await store({...target,uid:'other'},sync)).active,[]);
+ assert.deepEqual((await store({...target,role:'staff'},sync)).active,[]);
+ assert.deepEqual(normalizeActivity([{...notice,recipientUid:target.uid}],target,'timetable'),[]);
+ assert.equal(sanitizeItem({...notice,date:'2027-02-31'},target),null);
+ assert.equal(sanitizeItem(notice,{...target,apps:[]}),null);
+ const req={action:'readHours',key,createdAt:notice.createdAt};
+ await assert.rejects(store({...target,uid:'other'},req));
+ await store(target,{...req,createdAt:''});assert.equal(docs.get(target.uid).read,false);
+ await store(target,req);assert.equal(docs.get(target.uid).read,true);
+});
+test('an active request shows on refresh and persists its read receipt only for this account',async()=>{
+ const key='1'.repeat(64),calls=[];
+ let state,actor=target;
+ const feed=createActivityFeed({getActor:()=>actor,getToken:async()=>'fixture',sources:[],onChange:v=>state=v,
+  inbox:{call:async body=>{calls.push(body);return {states:[],active:[{...notice,key}],history:[]};}},
+  timers:{setInterval(){},clearInterval(){}}});
+ feed.start();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(state.items[0].id,notice.id);assert.equal(state.items[0].read,false);
+ feed.markRead(notice.id);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(state.items[0].read,true);
+ assert.deepEqual(calls[1],{action:'readHours',key,createdAt:notice.createdAt});
+ feed.stop();actor={...target,role:'staff'};feed.start();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(state.items,[]);feed.stop();
+});
+test('hours link survives cold startup, works warm and cancels on identity changes',()=>{
+ const nonce='n'.repeat(43),origin='https://sedubanpo.github.io',messages=[],selected=[];
+ let ready=false,actor=target,receive,failures=0;
+ const frame={contentWindow:{postMessage:(m,to)=>{assert.equal(to,origin);messages.push(m);}}};
+ const dest=createHoursDestination({getActor:()=>actor,getFrame:()=>frame,isCurrent:()=>true,
+  getConnection:()=>({ready,url:origin+'/timetable/?hub_nonce='+nonce}),onFailure:()=>failures++,
+  windowObject:{addEventListener:(_,handler)=>receive=handler}});
+ const open=(row=notice)=>dest.open(row,id=>selected.push(id));
+ const ack=()=>receive({source:frame.contentWindow,origin,data:{...messages.at(-1),type:'opened'}});
+ open();assert.equal(messages.length,0);ready=true;dest.deliver();dest.deliver();
+ assert.equal(messages.length,1);assert.equal(messages[0].date,notice.date);
+ assert.equal(messages[0].uid,actor.uid);assert.equal(messages[0].nonce,nonce);
+ ack();open();assert.equal(messages.length,2);ack();
+ ready=false;open();actor={...target,uid:'teacher-b'};ready=true;dest.deliver();
+ open({...notice,date:'2027-01-04'});actor={...target,role:'staff'};open();
+ assert.equal(failures,2);assert.equal(messages.length,2);
+ assert.deepEqual(selected,['timetable','timetable','timetable']);dest.clear();
+});
