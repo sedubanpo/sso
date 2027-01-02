@@ -4,7 +4,7 @@ import {createInquiryDestination} from './auth/inquiry-destination.mjs';
 import {openAppTab} from './auth/new-tab.mjs?v=20261212-menu';
 import {createNoticeFeed} from './auth/notices.mjs?v=20261226-board1';
 import {createDashboard,noticeText,noticeParts} from './auth/dashboard.mjs?v=20261226-board2';
-import {createActivityFeed,activityKinds,decidePermission,createInboxClient} from './auth/activity.mjs?v=20261212-staff';
+import {createActivityFeed,activityKinds,decidePermission,createInboxClient,createHoursDestination} from './auth/activity.mjs?v=20270102-hours1';
 import {visibleWorkers,menuVisible,availableApps,introGroups} from './auth/presentation.mjs?v=20261003-inbox-history';
 import {createHubAuth,checkStartup} from './auth/hub-auth.mjs?v=20261226-board1';
 import {createConnection} from './auth/connection.mjs?v=20261212-menu';
@@ -44,6 +44,11 @@ let selected='',actor=null,hubAuth=null,authBusy=false;
 const popupConnections=new Set();
 let tabStatusTimer;
 const connections=new Map(),frames=new Map(),connectionStates=new Map();
+const hoursDestination=createHoursDestination({
+ getActor:()=>actor,getFrame:()=>frames.get('timetable'),isCurrent:()=>selected==='timetable',
+ getConnection:()=>({url:connections.get('timetable')?.url,ready:connectionStates.get('timetable')?.state==='ready'}),
+ onFailure:()=>showTabStatus('hoursError')
+});
 const inquiryDestination=createInquiryDestination({href:location.href});
 // Capture just the requested app at startup. Subsequent menu navigation writes
 // the same query parameter, but must not carry it over to a different account.
@@ -256,6 +261,7 @@ function openInNewTab(id){
 }
 function showTabStatus(state){
  const message={
+  hoursError:'시간표를 다시 불러온 뒤 내 업무 알림에서 시수 제출 요청을 다시 열어 주세요.',
   blocked:'팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.',
   ready:'새 탭에 연결했습니다.',
   error:'새 탭에 연결하지 못했습니다. 앱 메뉴에서 다시 시도해 주세요.'
@@ -307,6 +313,7 @@ function connectApp(id,external=false,startupRetry=0){
    if(id==='desk'&&state==='ready')deskResume.retried=false;
    if(state==='ready')inquiryConnected(id,expectedActor.uid);
    connectionStates.set(id,{state,message});
+   if(id==='timetable'&&state==='ready'&&frames.get(id)===frame)hoursDestination.deliver();
    if(selected===id)renderSelected();else if(!selected)updateIntroConnection(id);
  }});
  connections.set(id,connection);
@@ -319,6 +326,7 @@ function connectApp(id,external=false,startupRetry=0){
 }
 function selectApp(id){
  if(!actor)return;
+ if(id!=='timetable')hoursDestination.clear();
  if(id!=='intranet')inquiryDestination.clear();
  $('hub-intro').hidden=true;closeActivity(false);closeNotice(false);
  const app=apps.find(a=>a.id===id&&actor.apps.includes(a.id))||apps.find(a=>menuVisible(a)&&actor.apps.includes(a.id));
@@ -339,6 +347,7 @@ function selectApp(id){
  updateWorkspaceRoute();
 }
 async function enterSession(result){
+   hoursDestination.clear();
    actor=result;$('hub-login').hidden=true;$('user-strip').hidden=false;$('user-name').textContent=actor.name;$('user-name').title=actor.name;$('login-password').value='';
    $('choose-worker').hidden=!result.canSwitchWorker;$('choose-teacher').hidden=!result.canSwitchTeacher;$('change-password').hidden=!!result.selectedAccount;
    if(result.canSwitchWorker&&!result.selectedAccount){actor=null;drawNavigation();setGate('근무자 계정을 선택해 주세요','선택한 계정의 권한으로 업무를 시작합니다.');await showWorkers(true);}
@@ -641,6 +650,7 @@ function addIntroLink(section,app,total){
  updateIntroConnection(app.id);
 }
 function showIntro(){
+ hoursDestination.clear();
  if(!actor)return;
  selected='';clearInquiryDestination();
  hideTip();closeHelp(false);closeNotice(false);closeActivity(false);
@@ -741,8 +751,15 @@ function renderActivity(){
   const meta=document.createElement('span');meta.className='activity-item-meta';meta.textContent=activityKinds[item.kind].label+' · '+activityDateFormat.format(new Date(item.createdAt));
   const title=document.createElement('strong');title.textContent=item.title;
   const summary=document.createElement('span');summary.className='activity-item-summary';summary.textContent=item.summary;
-  const action=document.createElement('span');action.className='activity-item-action';action.textContent=(apps.find(a=>a.id===item.appId)?.name||'앱')+'에서 확인';action.insertAdjacentHTML('beforeend',icon('forward'));
-  button.append(meta,title,summary,action);button.onclick=()=>{activityFeed.markRead(item.id);closeActivity(false);selectApp(item.appId);$('current-app').focus();};
+  const action=document.createElement('span');action.className='activity-item-action';action.textContent=item.kind==='hours-request'?(item.resolved?'제출 내역 보기':'해당일 시수 입력'):(apps.find(a=>a.id===item.appId)?.name||'앱')+'에서 확인';action.insertAdjacentHTML('beforeend',icon('forward'));
+  button.append(meta,title,summary,action);const recipient=actor;
+  button.onclick=()=>{
+   if(!actor||actor!==recipient)return;
+   activityFeed.markRead(item.id);closeActivity(false);
+   if(item.kind==='hours-request')hoursDestination.open(item,selectApp);
+   else selectApp(item.appId);
+   $('current-app').focus();
+  };
   const row=document.createElement('div');row.className='activity-row';
   row.dataset.key=item.key||item.id+'@'+item.createdAt;
   if(historical){
@@ -791,7 +808,9 @@ $('activity-trigger').onclick=()=>{if(!$('activity-panel').hidden){closeActivity
  $('activity-panel').scrollTop=0;
  $('activity-trigger').setAttribute('aria-expanded','true');
  renderActivity();
- $('activity-close').focus();};
+ $('activity-close').focus();
+ if(actor?.role==='teacher'&&actor.apps.includes('timetable'))activityFeed.refresh();
+};
 $('activity-more').onclick=async()=>{$('activity-more').disabled=true;try{await activityFeed.loadMore();}catch(error){$('activity-message').textContent=error.message;}finally{$('activity-more').disabled=false;}};
 $('activity-close').onclick=()=>closeActivity();$('activity-refresh').onclick=()=>activityFeed.refresh();$('activity-read').onclick=()=>activityFeed.markAllRead();
 for(const button of filterButtons)button.onclick=()=>{
